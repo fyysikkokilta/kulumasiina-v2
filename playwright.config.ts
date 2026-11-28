@@ -74,8 +74,11 @@ export default defineConfig({
           name: 'firefox',
           use: {
             ...devices['Desktop Firefox'],
-            contextOptions: {
-              permissions: ['clipboard-read']
+            launchOptions: {
+              firefoxUserPrefs: {
+                'dom.events.asyncClipboard.readText': true,
+                'dom.events.testing.asyncClipboard': true
+              }
             }
           }
         },
