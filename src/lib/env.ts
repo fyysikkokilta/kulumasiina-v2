@@ -27,7 +27,7 @@ export const env = createEnv({
     JWT_EXPIRY_MINUTES: z
       .string()
       .default('180')
-      .transform((val) => parseInt(val, 10)),
+      .transform((val) => Number.parseInt(val, 10)),
 
     // Environment
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -47,11 +47,11 @@ export const env = createEnv({
     NEXT_PUBLIC_ARCHIVED_ENTRIES_AGE_LIMIT_DAYS: z
       .string()
       .default('30')
-      .transform((val) => parseInt(val, 10)),
+      .transform((val) => Number.parseInt(val, 10)),
     NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE: z
       .string()
       .default('0.25')
-      .transform((val) => parseFloat(val)),
+      .transform((val) => Number.parseFloat(val)),
     NEXT_PUBLIC_PRIVACY_POLICY_URL: z
       .string()
       .default('https://drive.google.com/drive/folders/12VBoHzXG7vEYGul87egYQZ3QN_-CKpBa')

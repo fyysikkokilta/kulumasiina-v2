@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 
-import { EntryRow } from '@/components/AdminEntryTableColumns'
+import type { EntryRow } from '@/components/AdminEntryTableColumns'
 import type { AdminEntries } from '@/data/getAdminEntries'
 
 import { bookkeepingAccounts } from './bookkeeping-accounts'
@@ -23,7 +23,9 @@ export const STATUS_COLORS: Record<
  * in a Client Component (Next.js prerender).
  */
 export function isOldArchived(entry: AdminEntries[number], cutoffIso: string) {
-  if (!entry.archived) return false
+  if (!entry.archived) {
+    return false
+  }
   const date =
     entry.status === 'paid'
       ? entry.paidDate && dayjs(entry.paidDate)
@@ -35,10 +37,8 @@ export function isOldArchived(entry: AdminEntries[number], cutoffIso: string) {
 export function formatEntryForClipboard(entry: EntryRow) {
   const accounts = [...entry.items.map((i) => i.account), ...entry.mileages.map((m) => m.account)]
   const labels = [...new Set(accounts)]
-    .filter(Boolean)
-    .map((v) => bookkeepingAccounts.find((a) => a.value === v)?.label)
-    .filter(Boolean)
-    .toSorted()
+    .flatMap((v) => bookkeepingAccounts.find((a) => a.value === v)?.label || [])
+    .toSorted((a, b) => a.localeCompare(b))
     .join(', ')
   const km = entry.mileages.reduce((s, m) => s + m.distance, 0)
   const kmStr = km > 0 ? ` (${km} km)` : ''

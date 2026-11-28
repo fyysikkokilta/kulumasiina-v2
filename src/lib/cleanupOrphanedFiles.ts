@@ -8,9 +8,9 @@ import { deleteFiles, listFiles } from './storage'
  */
 export async function cleanupOrphanedFiles() {
   // Get all fileIds referenced in the database
-  const dbFileIds: string[] = (await db.select({ fileId: attachment.fileId }).from(attachment)).map(
-    (a) => a.fileId
-  )
+  const dbFileIds: Array<string> = (
+    await db.select({ fileId: attachment.fileId }).from(attachment)
+  ).map((a) => a.fileId)
   const dbFileIdSet = new Set(dbFileIds)
 
   // Get all files in storage

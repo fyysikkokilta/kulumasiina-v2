@@ -41,7 +41,7 @@ export function ExpenseForm() {
   const t = useTranslations('ExpenseForm')
 
   const [status, setStatus] = useState<'idle' | 'success' | 'failure'>('idle')
-  const [entries, setEntries] = useState<FormEntry[]>([])
+  const [entries, setEntries] = useState<Array<FormEntry>>([])
   const [editingId, setEditingId] = useState<string | null>(null)
 
   const { execute, status: actionStatus } = useAction(createEntryAction, {
@@ -63,7 +63,7 @@ export function ExpenseForm() {
       iban: z
         .string()
         .min(1, t('errors.iban_required'))
-        .refine((val) => isValidIBAN(val.replace(/\s/g, '')), t('errors.iban_invalid')),
+        .refine((val) => isValidIBAN(val.replaceAll(/\s/g, '')), t('errors.iban_invalid')),
       title: z.string().min(1, t('errors.claim_title')).max(1000),
       govId: z
         .string()
@@ -101,10 +101,14 @@ export function ExpenseForm() {
       const newEntries = [...prev]
       if (editingId && editingId !== NEW_ITEM_ID && editingId !== NEW_MILEAGE_ID) {
         const index = newEntries.findIndex((e) => e.id === editingId)
-        if (index !== -1) newEntries[index] = { ...newEntries[index], ...data }
+        if (index !== -1) {
+          newEntries[index] = { ...newEntries[index], ...data }
+        }
       } else {
         const typeCount = newEntries.filter(isEntryItem(data) ? isEntryItem : isEntryMileage).length
-        if (typeCount >= 20) return prev
+        if (typeCount >= 20) {
+          return prev
+        }
         newEntries.push({ ...data, id: crypto.randomUUID() })
       }
       return newEntries
@@ -112,7 +116,9 @@ export function ExpenseForm() {
     setEditingId(null)
   }
 
-  const [errors, setErrors] = useState<Record<string, string | string[]> | undefined>(undefined)
+  const [errors, setErrors] = useState<Record<string, string | Array<string>> | undefined>(
+    undefined
+  )
   const formRef = useRef<HTMLFormElement>(null)
 
   const resetForm = () => {
@@ -123,13 +129,15 @@ export function ExpenseForm() {
     setEditingId(null)
   }
 
-  const handleFormSubmit = async (formValues: Record<string, string | number>) => {
-    if (actionStatus === 'executing') return
+  const handleFormSubmit = (formValues: Record<string, string | number>) => {
+    if (actionStatus === 'executing') {
+      return
+    }
 
     const toParse = {
       name: formValues.name,
       contact: formValues.contact,
-      iban: friendlyFormatIBAN(String(formValues.iban ?? '').replace(/\s/g, '')),
+      iban: friendlyFormatIBAN(String(formValues.iban ?? '').replaceAll(/\s/g, '')),
       title: formValues.title,
       govId: formValues.govId ?? (hasMileages ? '' : undefined),
       items: entries.filter(isEntryItem),
@@ -149,8 +157,9 @@ export function ExpenseForm() {
       govId: result.data.govId,
       title: result.data.title,
       iban: result.data.iban,
-      items: result.data.items,
-      mileages: result.data.mileages
+      // Validated in their own forms; the schema only checks that some exist
+      items: toParse.items,
+      mileages: toParse.mileages
     })
 
     setErrors(undefined)

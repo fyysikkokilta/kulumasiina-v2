@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
 import { useTranslations } from 'next-intl'
-import { type HookActionStatus, useAction } from 'next-safe-action/hooks'
+import { useAction } from 'next-safe-action/hooks'
+import type { HookActionStatus } from 'next-safe-action/hooks'
 
 import { AccountSelect, accountSelectTriggerClass } from '@/components/AccountSelect'
 import { Button } from '@/components/ui/Button'
@@ -8,15 +9,16 @@ import { Tag } from '@/components/ui/Tag'
 import { updateBookkeepingAccountAction } from '@/lib/actions/updateBookkeepingAccount'
 import type { EntryWithItemsAndMileages, ItemWithAttachments, Mileage } from '@/db/types'
 import { env } from '@/lib/env'
-import { prepareAttachmentPreview, type PreviewState } from '@/utils/preview-utils'
+import { prepareAttachmentPreview } from '@/utils/preview-utils'
+import type { PreviewState } from '@/utils/preview-utils'
 
 interface AdminEntryExpandedRowProps {
   record: EntryWithItemsAndMileages
-  onApprove: (ids?: string[]) => void
-  onDeny: (ids?: string[]) => void
-  onPay: (ids?: string[]) => void
-  onReset: (ids?: string[]) => void
-  onArchive: (ids?: string[]) => void
+  onApprove: (ids?: Array<string>) => void
+  onDeny: (ids?: Array<string>) => void
+  onPay: (ids?: Array<string>) => void
+  onReset: (ids?: Array<string>) => void
+  onArchive: (ids?: Array<string>) => void
   denyStatus?: HookActionStatus
   archiveStatus?: HookActionStatus
   resetStatus?: HookActionStatus
@@ -39,7 +41,7 @@ export function AdminEntryExpandedRow({
 }: AdminEntryExpandedRowProps) {
   const t = useTranslations('AdminEntryTable')
 
-  const onPreviewAttachment = async (
+  const onPreviewAttachment = (
     fileId: string,
     filename: string,
     isNotReceipt: boolean,

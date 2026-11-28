@@ -7,7 +7,8 @@ import { Form } from '@base-ui/react/form'
 import { NumberField } from '@base-ui/react/number-field'
 import { Check, Plus, Trash2, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
-import { HookActionStatus, useAction } from 'next-safe-action/hooks'
+import type { HookActionStatus } from 'next-safe-action/hooks'
+import { useAction } from 'next-safe-action/hooks'
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 
@@ -18,7 +19,8 @@ import { Required } from '@/components/ui/Required'
 import { uploadAttachmentAction } from '@/lib/actions/uploadAttachment'
 import type { FormItemWithAttachments } from '@/db/types'
 import { inputClass } from '@/utils/form-styles'
-import { prepareAttachmentPreview, type PreviewState } from '@/utils/preview-utils'
+import { prepareAttachmentPreview } from '@/utils/preview-utils'
+import type { PreviewState } from '@/utils/preview-utils'
 
 const MAX_ATTACHMENT_SIZE_BYTES = 8 * 1024 * 1024 // 8 MB
 
@@ -30,10 +32,15 @@ interface ItemFormProps {
   submittingStatus?: HookActionStatus
 }
 
+const inputNamed = (form: HTMLFormElement | null, name: string) =>
+  form?.querySelector<HTMLInputElement>(`input[name="${CSS.escape(name)}"]`)
+
 export function ItemForm({ visible, onOk, onCancel, editData, submittingStatus }: ItemFormProps) {
   const t = useTranslations('ItemForm')
   const locale = useLocale()
-  const [errors, setErrors] = useState<Record<string, string | string[]> | undefined>(undefined)
+  const [errors, setErrors] = useState<Record<string, string | Array<string>> | undefined>(
+    undefined
+  )
 
   const formRef = useRef<HTMLFormElement>(null)
   const addFileInputRef = useRef<HTMLInputElement>(null)
@@ -42,7 +49,7 @@ export function ItemForm({ visible, onOk, onCancel, editData, submittingStatus }
     fileId: string
     filename: string
   }
-  const [attachments, setAttachments] = useState<AttachmentSlot[]>(
+  const [attachments, setAttachments] = useState<Array<AttachmentSlot>>(
     editData?.attachments.map((a) => ({
       fileId: a.fileId,
       filename: a.filename
@@ -53,7 +60,9 @@ export function ItemForm({ visible, onOk, onCancel, editData, submittingStatus }
   const [uploadError, setUploadError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!visible) return
+    if (!visible) {
+      return
+    }
     queueMicrotask(() => {
       setErrors(undefined)
       setUploadError(null)
@@ -85,16 +94,11 @@ export function ItemForm({ visible, onOk, onCancel, editData, submittingStatus }
     }
   )
 
-  const openPreview = async (slot: AttachmentSlot) => {
+  const openPreview = (slot: AttachmentSlot) => {
     const isNotReceipt =
-      (
-        formRef.current?.elements.namedItem(
-          `attachments[${slot.fileId}].isNotReceipt`
-        ) as HTMLInputElement
-      )?.checked ?? false
+      inputNamed(formRef.current, `attachments[${slot.fileId}].isNotReceipt`)?.checked ?? false
     const value = Number(
-      (formRef.current?.elements.namedItem(`attachments[${slot.fileId}].value`) as HTMLInputElement)
-        ?.value ?? null
+      inputNamed(formRef.current, `attachments[${slot.fileId}].value`)?.value ?? null
     )
     setPreviewState(
       prepareAttachmentPreview({
@@ -123,7 +127,7 @@ export function ItemForm({ visible, onOk, onCancel, editData, submittingStatus }
             .number()
             .nullish()
             .refine((val) => !val || val > 0, t('errors.value_min'))
-            .refine((val) => !val || val <= 1000000, t('errors.value_max')),
+            .refine((val) => !val || val <= 1_000_000, t('errors.value_max')),
           isNotReceipt: z.boolean().default(false)
         })
       )
@@ -135,7 +139,7 @@ export function ItemForm({ visible, onOk, onCancel, editData, submittingStatus }
       )
   })
 
-  const handleFormSubmit = async (formValues: Record<string, string | number | boolean>) => {
+  const handleFormSubmit = (formValues: Record<string, string | number | boolean>) => {
     if (submittingStatus === 'executing' || uploadFileStatus === 'executing') {
       return
     }
@@ -258,7 +262,7 @@ export function ItemForm({ visible, onOk, onCancel, editData, submittingStatus }
                           <NumberField.Root
                             step={0.01}
                             min={0}
-                            max={1000000}
+                            max={1_000_000}
                             locale={locale}
                             className="w-full"
                             defaultValue={editData?.attachments?.[i]?.value ?? undefined}
@@ -318,7 +322,9 @@ export function ItemForm({ visible, onOk, onCancel, editData, submittingStatus }
                         tabIndex={-1}
                         onChange={(e) => {
                           const file = e.target.files?.[0]
-                          if (!file) return
+                          if (!file) {
+                            return
+                          }
                           if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
                             setUploadError(t('errors.file_too_large'))
                             e.target.value = ''

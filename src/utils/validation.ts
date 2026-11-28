@@ -15,7 +15,7 @@ export function validateFinnishSSN(ssn: string) {
   }
 
   // Remove spaces and convert to uppercase
-  const cleanSSN = ssn.replace(/\s/g, '').toUpperCase()
+  const cleanSSN = ssn.replaceAll(/\s/g, '').toUpperCase()
 
   // Check format: 6 digits + century marker + 3 digits + check character
   const pattern = /^(\d{2})(\d{2})(\d{2})([-+A])(\d{3})([0-9A-Y])$/
@@ -28,9 +28,9 @@ export function validateFinnishSSN(ssn: string) {
   const [, day, month, year, centuryMarker, individualNumber, checkChar] = match
 
   // Validate date parts
-  const dayNum = parseInt(day, 10)
-  const monthNum = parseInt(month, 10)
-  const yearNum = parseInt(year, 10)
+  const dayNum = Number.parseInt(day, 10)
+  const monthNum = Number.parseInt(month, 10)
+  const yearNum = Number.parseInt(year, 10)
 
   if (dayNum < 1 || dayNum > 31 || monthNum < 1 || monthNum > 12) {
     return false
@@ -63,14 +63,14 @@ export function validateFinnishSSN(ssn: string) {
   }
 
   // Validate individual number (001-899 for permanent residents)
-  const individualNum = parseInt(individualNumber, 10)
+  const individualNum = Number.parseInt(individualNumber, 10)
   if (individualNum < 1 || individualNum > 899) {
     return false
   }
 
   // Validate check character
   const checkString = day + month + year + individualNumber
-  const checkNum = parseInt(checkString, 10)
+  const checkNum = Number.parseInt(checkString, 10)
   const remainder = checkNum % 31
 
   const checkChars = '0123456789ABCDEFHJKLMNPRSTUVWXY'
@@ -83,9 +83,11 @@ export function validateFinnishSSN(ssn: string) {
  * Formats Finnish SSN for display (adds spaces for readability)
  */
 export function formatFinnishSSN(ssn: string) {
-  if (!ssn) return ssn
+  if (!ssn) {
+    return ssn
+  }
 
-  const cleanSSN = ssn.replace(/\s/g, '').toUpperCase()
+  const cleanSSN = ssn.replaceAll(/\s/g, '').toUpperCase()
   const pattern = /^(\d{6})([-+A])(\d{3})([0-9A-Y])$/
   const match = cleanSSN.match(pattern)
 

@@ -5,6 +5,8 @@ import { generateCsv } from '@/utils/csv-utils'
 
 const submissionDate = new Date('2025-01-15T10:00:00Z')
 
+const byName = (a: string, b: string) => a.localeCompare(b)
+
 function csvInfo(entryId: string, iban: string, pdfFilename: string) {
   return {
     entryId,
@@ -54,6 +56,6 @@ test('zip export deduplicates colliding pdf filenames', { tag: '@node' }, async 
   const referenced = csv
     .split('\n')
     .filter((line) => line.startsWith('K;'))
-    .map((line) => line.split(';').at(-1))
-  expect(referenced.toSorted()).toEqual(pdfNames.toSorted())
+    .map((line) => line.split(';').at(-1) ?? '')
+  expect(referenced.toSorted(byName)).toEqual(pdfNames.toSorted(byName))
 })

@@ -14,8 +14,8 @@ const SKELETON_ROW_COUNT = 10
 
 function SkeletonCell({ width }: { width: string }) {
   return (
-    <td className="border-b border-gray-100 px-3 py-2">
-      <div className={`h-4 rounded bg-gray-200 ${width} animate-pulse`} aria-hidden />
+    <td className="border-b border-gray-100 px-3 py-2" aria-hidden>
+      <div className={`h-4 rounded bg-gray-200 ${width} animate-pulse`} />
     </td>
   )
 }
@@ -25,8 +25,9 @@ function SkeletonHeaderCell({ width }: { width: string }) {
     <th
       className="border-b border-gray-200 px-3 py-2 text-left text-xs font-medium tracking-wider text-gray-600"
       style={{ width: 'auto' }}
+      aria-hidden
     >
-      <div className={`h-3 rounded bg-gray-200 ${width} animate-pulse`} aria-hidden />
+      <div className={`h-3 rounded bg-gray-200 ${width} animate-pulse`} />
     </th>
   )
 }

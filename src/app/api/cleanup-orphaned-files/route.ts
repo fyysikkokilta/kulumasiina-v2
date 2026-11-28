@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { NextResponse } from 'next/server'
 
 import { cleanupOrphanedFiles } from '@/lib/cleanupOrphanedFiles'
 import { env } from '@/lib/env'
@@ -18,7 +19,10 @@ export async function POST(req: NextRequest) {
       deletedCount: deleted.length,
       deleted
     })
-  } catch (err) {
-    return NextResponse.json({ error: (err as Error).message || 'Cleanup failed' }, { status: 500 })
+  } catch (error) {
+    return NextResponse.json(
+      { error: (error instanceof Error && error.message) || 'Cleanup failed' },
+      { status: 500 }
+    )
   }
 }

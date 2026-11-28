@@ -1,13 +1,11 @@
 import { jwtVerify } from 'jose'
+import { z } from 'zod'
 
 import { env } from '@/lib/env'
 
 export const JWT_COOKIE = 'admin_token'
 
-export interface User {
-  email: string
-  name?: string
-}
+const userSchema = z.object({ email: z.string() })
 
 export default async function isAuthorized(token?: string) {
   if (!token) {
@@ -26,7 +24,11 @@ export default async function isAuthorized(token?: string) {
       return false
     }
 
-    const user = payload.user as User
+    const parsedUser = userSchema.safeParse(payload.user)
+    if (!parsedUser.success) {
+      return false
+    }
+    const user = parsedUser.data
 
     // Allow test email in test and development environments for testing
     if (

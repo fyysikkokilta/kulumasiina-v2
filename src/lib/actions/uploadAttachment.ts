@@ -37,9 +37,9 @@ export const uploadAttachmentAction = actionClient
           })
           .webp()
           .toBuffer()
-      } catch (e) {
-        console.error('Failed to compress image', e)
-        throw new Error('Failed to compress image', { cause: e })
+      } catch (error) {
+        console.error('Failed to compress image', error)
+        throw new Error('Failed to compress image', { cause: error })
       }
     }
     // If pdf, compress with compress-pdf

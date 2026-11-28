@@ -10,8 +10,8 @@ interface LoginButtonProps {
   authorized: boolean
 }
 
-const handleLogout = async () => {
-  await logoutAction()
+const handleLogout = () => {
+  void logoutAction()
 }
 
 export function LoginButton({ authorized }: LoginButtonProps) {

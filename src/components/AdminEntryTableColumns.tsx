@@ -5,21 +5,26 @@ import { createColumnHelper } from '@tanstack/react-table'
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, Minus, RotateCcw } from 'lucide-react'
 
 import type { AdminEntryTableFeatures } from '@/components/adminEntryTableFeatures'
-import { DateFilterPopover, type DateRangeValue } from '@/components/admin/DateFilterPopover'
+import { DateFilterPopover } from '@/components/admin/DateFilterPopover'
+import type { DateRangeValue } from '@/components/admin/DateFilterPopover'
 import { MultiSelectFilterPopover } from '@/components/admin/MultiSelectFilterPopover'
 import { Button } from '@/components/ui/Button'
 import { Tag } from '@/components/ui/Tag'
+import type { useTranslations } from 'next-intl'
+import { z } from 'zod'
 import type { AdminEntries } from '@/data/getAdminEntries'
 import { STATUS_COLORS } from '@/utils/admin-entry-utils'
 
 export interface AdminEntryTableColumnsParams {
-  t: ReturnType<typeof import('next-intl').useTranslations<'AdminEntryTable'>>
+  t: ReturnType<typeof useTranslations<'AdminEntryTable'>>
   locale: string
   toggleExpand: (id: string) => void
-  expandedIds: Record<string, boolean>
-  getStatusColor: (status: keyof typeof STATUS_COLORS) => string
+  expandedIds: Partial<Record<string, boolean>>
+  getStatusColor: (
+    status: keyof typeof STATUS_COLORS
+  ) => (typeof STATUS_COLORS)[keyof typeof STATUS_COLORS]
   getStatusText: (status: keyof typeof STATUS_COLORS) => string
-  uniqueNames: string[]
+  uniqueNames: Array<string>
   hasFiltersOrSorting: boolean
   onClearFilters: () => void
 }
@@ -28,7 +33,16 @@ export type EntryRow = AdminEntries[number] & { key: string; total: number }
 
 const columnHelper = createColumnHelper<AdminEntryTableFeatures, EntryRow>()
 
-const STATUS_VALUES = Object.keys(STATUS_COLORS) as (keyof typeof STATUS_COLORS)[]
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Object.keys widens the keys to string
+const STATUS_VALUES = Object.keys(STATUS_COLORS) as Array<keyof typeof STATUS_COLORS>
+
+// Column filter values come back from the table as unknown
+const dateRangeFilterSchema = z.object({ start: z.string().optional(), end: z.string().optional() })
+const multiSelectFilterSchema = z.array(z.string())
+export const toDateRangeFilter = (value: unknown): DateRangeValue =>
+  dateRangeFilterSchema.safeParse(value).data ?? {}
+export const toMultiSelectFilter = (value: unknown): Array<string> =>
+  multiSelectFilterSchema.safeParse(value).data ?? []
 
 const openExportPage = (locale: string, apiUrl: string) => {
   const href = `/${locale}/admin/export?apiUrl=${encodeURIComponent(apiUrl)}`
@@ -62,7 +76,7 @@ export function getAdminEntryTableColumns({
           <Checkbox.Root
             checked={table.getIsAllPageRowsSelected()}
             indeterminate={isIndeterminate}
-            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(!!checked)}
+            onCheckedChange={(checked) => table.toggleAllPageRowsSelected(checked)}
             className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-gray-300 bg-white focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:outline-none"
             aria-label={t('filter.filter')}
           >
@@ -83,7 +97,7 @@ export function getAdminEntryTableColumns({
         <Checkbox.Root
           checked={row.getIsSelected()}
           disabled={!row.getCanSelect()}
-          onCheckedChange={(checked) => row.toggleSelected(!!checked)}
+          onCheckedChange={(checked) => row.toggleSelected(checked)}
           className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-gray-300 bg-white focus:ring-2 focus:ring-blue-500 focus:ring-offset-1 focus:outline-none disabled:bg-gray-100 disabled:opacity-50"
           aria-label={t('table.name')}
         >
@@ -136,7 +150,7 @@ export function getAdminEntryTableColumns({
     columnHelper.accessor('submissionDate', {
       id: 'submissionDate',
       header: ({ column }) => {
-        const filterValue = (column.getFilterValue() as DateRangeValue | undefined) ?? {}
+        const filterValue = toDateRangeFilter(column.getFilterValue())
         return (
           <div className="flex items-center gap-1">
             <DateFilterPopover
@@ -167,22 +181,28 @@ export function getAdminEntryTableColumns({
       enableSorting: true,
       enableColumnFilter: true,
       filterFn: (row, _columnId, filterValue: DateRangeValue) => {
-        if (!filterValue?.start && !filterValue?.end) return true
+        if (!filterValue?.start && !filterValue?.end) {
+          return true
+        }
         const rowDate = new Date(row.getValue('submissionDate')).getTime()
         if (filterValue.start) {
           const start = new Date(filterValue.start).getTime()
-          if (rowDate < start) return false
+          if (rowDate < start) {
+            return false
+          }
         }
         if (filterValue.end) {
           const end = new Date(filterValue.end).setHours(23, 59, 59, 999)
-          if (rowDate > end) return false
+          if (rowDate > end) {
+            return false
+          }
         }
         return true
       }
     }),
     columnHelper.accessor('name', {
       header: ({ column }) => {
-        const filterValue = column.getFilterValue() as string[]
+        const filterValue = toMultiSelectFilter(column.getFilterValue())
         return (
           <div className="flex items-center gap-1">
             <MultiSelectFilterPopover
@@ -208,8 +228,10 @@ export function getAdminEntryTableColumns({
       size: 180,
       enableSorting: false,
       enableColumnFilter: true,
-      filterFn: (row, _columnId, filterValue: string[]) => {
-        if (filterValue.length === 0) return true
+      filterFn: (row, _columnId, filterValue: Array<string>) => {
+        if (filterValue.length === 0) {
+          return true
+        }
         return filterValue.includes(String(row.getValue('name')))
       }
     }),
@@ -233,7 +255,7 @@ export function getAdminEntryTableColumns({
     }),
     columnHelper.accessor('status', {
       header: ({ column }) => {
-        const filterValue = column.getFilterValue() as string[]
+        const filterValue = toMultiSelectFilter(column.getFilterValue())
         return (
           <div className="flex items-center gap-1">
             <MultiSelectFilterPopover
@@ -253,33 +275,22 @@ export function getAdminEntryTableColumns({
         )
       },
       cell: (info) => (
-        <Tag
-          color={
-            getStatusColor(info.getValue()) as
-              | 'default'
-              | 'blue'
-              | 'green'
-              | 'red'
-              | 'purple'
-              | 'orange'
-              | 'gray'
-          }
-        >
-          {getStatusText(info.getValue())}
-        </Tag>
+        <Tag color={getStatusColor(info.getValue())}>{getStatusText(info.getValue())}</Tag>
       ),
       size: 120,
       enableSorting: false,
       enableColumnFilter: true,
-      filterFn: (row, _columnId, filterValue: string[]) => {
-        if (filterValue.length === 0) return true
+      filterFn: (row, _columnId, filterValue: Array<string>) => {
+        if (filterValue.length === 0) {
+          return true
+        }
         return filterValue.includes(row.getValue('status'))
       }
     }),
     columnHelper.accessor((row) => (row.archived ? 'archived' : 'active'), {
       id: 'archived',
       header: ({ column }) => {
-        const filterValue = column.getFilterValue() as string[]
+        const filterValue = toMultiSelectFilter(column.getFilterValue())
         return (
           <div className="flex items-center gap-1">
             <MultiSelectFilterPopover
@@ -306,8 +317,10 @@ export function getAdminEntryTableColumns({
       size: 110,
       enableSorting: false,
       enableColumnFilter: true,
-      filterFn: (row, _columnId, filterValue: string[]) => {
-        if (filterValue.length === 0) return true
+      filterFn: (row, _columnId, filterValue: Array<string>) => {
+        if (filterValue.length === 0) {
+          return true
+        }
         return filterValue.includes(row.getValue('archived'))
       }
     }),

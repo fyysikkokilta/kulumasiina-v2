@@ -10,19 +10,19 @@ export type Attachment = typeof attachment.$inferSelect
 export type NewAttachment = typeof attachment.$inferInsert
 
 export type ItemWithAttachments = Item & {
-  attachments: Attachment[]
+  attachments: Array<Attachment>
 }
 
 export type EntryWithItemsAndMileages = Entry & {
-  items: ItemWithAttachments[]
-  mileages: Mileage[]
+  items: Array<ItemWithAttachments>
+  mileages: Array<Mileage>
 }
 
 export type FormItemWithAttachments = Omit<
   ItemWithAttachments | NewItem,
   'entryId' | 'attachments'
 > & {
-  attachments: Omit<NewAttachment, 'itemId'>[]
+  attachments: Array<Omit<NewAttachment, 'itemId'>>
 }
 
 export type FormMileage = Omit<Mileage | NewMileage, 'entryId'>

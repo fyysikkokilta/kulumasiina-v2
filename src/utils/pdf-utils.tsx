@@ -1,8 +1,8 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib'
 import { Document, Image, Page, renderToBuffer, StyleSheet, Text, View } from '@react-pdf/renderer'
 import { compress } from 'compress-pdf'
-import fs from 'fs/promises'
-import path from 'path'
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import React from 'react'
 import sharp from 'sharp'
 
@@ -63,7 +63,7 @@ interface PartData {
   date: Date
   description: string
   price: number
-  attachments: AttachmentData[]
+  attachments: Array<AttachmentData>
   attachmentNums: string
 }
 
@@ -248,7 +248,7 @@ const ExpensePDF = ({
   govId: string | null
   submissionDate: Date
   title: string
-  parts: PartData[]
+  parts: Array<PartData>
   approvalNote: string | null
   approvalDate: Date | null
   paidDate: Date | null
@@ -268,7 +268,6 @@ const ExpensePDF = ({
         {/* Watermark */}
         {logoData && (
           <View fixed style={styles.watermarkContainer}>
-            {/* eslint-disable-next-line jsx-a11y/alt-text */}
             <Image style={styles.watermark} src={logoData} />
           </View>
         )}
@@ -382,8 +381,10 @@ const ExpensePDF = ({
       {/* Image attachment pages */}
       {parts.flatMap((part, partIndex) => {
         return part.attachments.map((attachment, attIndex) => {
-          const showPrice = attachment.value !== null && !attachment.isNotReceipt
-          const priceText = showPrice ? `: ${attachment.value!.toFixed(2)} €` : ''
+          const priceText =
+            attachment.value !== null && !attachment.isNotReceipt
+              ? `: ${attachment.value.toFixed(2)} €`
+              : ''
           const label = `Liite ${attachment.attachmentNum}${priceText}`
 
           // Here every attachment is a PNG
@@ -393,7 +394,6 @@ const ExpensePDF = ({
             <Page key={`${partIndex}-${attIndex}`} size="A4" style={styles.attachmentPage}>
               <Text style={styles.attachmentLabel}>{label}</Text>
               <View style={styles.attachmentImageContainer}>
-                {/* eslint-disable-next-line jsx-a11y/alt-text */}
                 <Image style={styles.attachmentImage} src={imageData} />
               </View>
             </Page>
@@ -412,18 +412,18 @@ export async function generateCombinedPDF(
   govId: string | null,
   submissionDate: Date,
   title: string,
-  parts: PartData[],
+  parts: Array<PartData>,
   approvalNote: string | null,
   approvalDate: Date | null,
   paidDate: Date | null,
   rejectionDate: Date | null
 ) {
   // Process attachments, separating PDFs from images
-  const partsWithImages: PartData[] = []
-  const pdfAttachments: AttachmentData[] = []
+  const partsWithImages: Array<PartData> = []
+  const pdfAttachments: Array<AttachmentData> = []
 
   for (const part of parts) {
-    const imageAttachments: AttachmentData[] = []
+    const imageAttachments: Array<AttachmentData> = []
     for (const att of part.attachments) {
       if (att.data && att.mimeType === 'application/pdf') {
         // Keep PDF attachments separate for later merging
@@ -445,8 +445,8 @@ export async function generateCombinedPDF(
     const logoSvgData = await fs.readFile(LOGO_SVG_PATH)
     const logoPngData = await sharp(logoSvgData).resize(400, 400).toFormat('png').toBuffer()
     logoData = `data:image/png;base64,${logoPngData.toString('base64')}`
-  } catch (e) {
-    console.error('Error loading logo:', e)
+  } catch (error) {
+    console.error('Error loading logo:', error)
   }
 
   // Generate main PDF with overview and image attachments using React PDF
@@ -470,8 +470,8 @@ export async function generateCombinedPDF(
 
   // If there are no PDF attachments, return the main PDF
   if (pdfAttachments.length === 0) {
-    const sanitizedName = name.replace(/[^a-zA-Z0-9-_]/g, '_')
-    const filenameDateStr = submissionDate.toLocaleDateString('fi-FI').replace(/\./g, '-')
+    const sanitizedName = name.replaceAll(/[^a-zA-Z0-9-_]/g, '_')
+    const filenameDateStr = submissionDate.toLocaleDateString('fi-FI').replaceAll('.', '-')
     const filename = `${sanitizedName}-${filenameDateStr}.pdf`
 
     return {
@@ -495,8 +495,8 @@ export async function generateCombinedPDF(
     const pdfDoc = await PDFDocument.load(pdfAtt.data)
     const pdfPages = await mainPdfDoc.copyPages(pdfDoc, pdfDoc.getPageIndices())
 
-    const showPrice = pdfAtt.value !== null && !pdfAtt.isNotReceipt
-    const priceText = showPrice ? `: ${pdfAtt.value!.toFixed(2)} €` : ''
+    const priceText =
+      pdfAtt.value !== null && !pdfAtt.isNotReceipt ? `: ${pdfAtt.value.toFixed(2)} €` : ''
     const labelText = `Liite ${pdfAtt.attachmentNum}${priceText}`
     const insertIndex = overviewPages + pdfPageOffset + pdfAtt.attachmentNum - 1
 
@@ -516,8 +516,8 @@ export async function generateCombinedPDF(
 
   const finalPdfBytes = await mainPdfDoc.save()
 
-  const sanitizedName = name.replace(/[^a-zA-Z0-9-_]/g, '_')
-  const filenameDateStr = submissionDate.toLocaleDateString('fi-FI').replace(/\./g, '-')
+  const sanitizedName = name.replaceAll(/[^a-zA-Z0-9-_]/g, '_')
+  const filenameDateStr = submissionDate.toLocaleDateString('fi-FI').replaceAll('.', '-')
   const filename = `${sanitizedName}-${filenameDateStr}.pdf`
 
   // compress-pdf overrides the result's `.buffer` with the Buffer itself, which
@@ -540,12 +540,12 @@ export function formatCurrency(amount: number) {
 }
 
 export async function generatePartsFromEntry(entry: EntryWithItemsAndMileages) {
-  const parts: PartData[] = []
+  const parts: Array<PartData> = []
 
   // Add items
   let attachmentNum = 1
   for (const item of entry.items) {
-    const attachments: AttachmentData[] = []
+    const attachments: Array<AttachmentData> = []
     for (const att of item.attachments) {
       let data: Buffer
       if (att.fileId) {
@@ -561,15 +561,17 @@ export async function generatePartsFromEntry(entry: EntryWithItemsAndMileages) {
             })
           }
           data = fileData
-        } catch (e) {
+        } catch (error) {
           // Re-throw our custom errors unchanged so route handlers can identify them
-          if (e instanceof AttachmentStorageError) throw e
+          if (error instanceof AttachmentStorageError) {
+            throw error
+          }
           throw new AttachmentStorageError({
             entryId: entry.id,
             attachmentId: att.id,
             fileId: att.fileId,
             filename: att.filename ?? null,
-            cause: e
+            cause: error
           })
         }
       } else {

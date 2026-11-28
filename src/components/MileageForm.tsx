@@ -6,7 +6,7 @@ import { Form } from '@base-ui/react/form'
 import { NumberField } from '@base-ui/react/number-field'
 import { X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
-import { HookActionStatus } from 'next-safe-action/hooks'
+import type { HookActionStatus } from 'next-safe-action/hooks'
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 
@@ -33,12 +33,16 @@ export function MileageForm({
 }: MileageFormProps) {
   const t = useTranslations('MileageForm')
   const locale = useLocale()
-  const [errors, setErrors] = useState<Record<string, string | string[]> | undefined>(undefined)
+  const [errors, setErrors] = useState<Record<string, string | Array<string>> | undefined>(
+    undefined
+  )
 
   const formRef = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
-    if (!visible) return
+    if (!visible) {
+      return
+    }
     queueMicrotask(() => setErrors(undefined))
   }, [visible])
 
@@ -60,8 +64,10 @@ export function MileageForm({
       .nullish()
   })
 
-  const handleFormSubmit = async (formValues: Record<string, string | number>) => {
-    if (submittingStatus === 'executing') return
+  const handleFormSubmit = (formValues: Record<string, string | number>) => {
+    if (submittingStatus === 'executing') {
+      return
+    }
 
     const result = mileageFormSchema.safeParse(formValues)
 
@@ -141,7 +147,7 @@ export function MileageForm({
                 <NumberField.Root
                   defaultValue={editData?.distance ?? undefined}
                   min={0}
-                  max={1000000}
+                  max={1_000_000}
                   step="any"
                   locale={locale}
                   className="w-full"

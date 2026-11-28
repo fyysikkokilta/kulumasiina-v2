@@ -8,3 +8,13 @@ allowBuilds:
 minimumReleaseAge: 1440
 overrides:
   postcss-selector-parser@<7.1.6: ^7.1.6
+permissions:
+  '@cloudflare/oxlint-config':
+    skills: true
+  '@tanstack/react-table':
+    skills: true
+  drizzle-kit:
+    skills: true
+skills:
+  dirs:
+    - .claude/skills

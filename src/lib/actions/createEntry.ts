@@ -13,7 +13,7 @@ import { actionClient } from './safeActionClient'
 const EntryCreateSchema = z.object({
   name: z.string().min(1).max(255),
   contact: z.string().min(1).max(255),
-  iban: z.string().refine((val) => isValidIBAN(val.replace(/\s/g, ''))),
+  iban: z.string().refine((val) => isValidIBAN(val.replaceAll(/\s/g, ''))),
   govId: z
     .string()
     .optional()

@@ -16,5 +16,8 @@ next-env.d.ts
 playwright-report/
 test-results/
 
+# Claude
+.claude/
+
 # CI apt cache (workflow restores here)
 .apt-cache/

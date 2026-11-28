@@ -1,7 +1,8 @@
-import fs from 'fs/promises'
-import path from 'path'
+import fs from 'node:fs/promises'
+import path from 'node:path'
 
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import type { APIRequestContext } from '@playwright/test'
 
 import { getAdminCookieHeader } from './utils/admin-login'
 import { seedTestData } from './utils/seed'

@@ -1,5 +1,5 @@
-import en from '@/i18n/en'
-import { routing } from '@/i18n/routing'
+import type en from '@/i18n/en'
+import type { routing } from '@/i18n/routing'
 
 declare module 'next-intl' {
   interface AppConfig {

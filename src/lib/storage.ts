@@ -1,7 +1,8 @@
-import { randomUUID } from 'crypto'
-import fs from 'fs/promises'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
+import fs from 'node:fs/promises'
 import { S3mini } from 's3mini'
-import path from 'path'
+import path from 'node:path'
 
 import { env } from './env'
 
@@ -10,11 +11,16 @@ const isS3 =
 
 // S3 client setup
 let s3mini: InstanceType<typeof S3mini> | null = null
-if (isS3) {
+if (
+  env.STORAGE_DRIVER === 's3' &&
+  env.S3_ENDPOINT &&
+  env.S3_ACCESS_KEY_ID &&
+  env.S3_SECRET_ACCESS_KEY
+) {
   s3mini = new S3mini({
-    endpoint: env.S3_ENDPOINT!,
-    accessKeyId: env.S3_ACCESS_KEY_ID!,
-    secretAccessKey: env.S3_SECRET_ACCESS_KEY!,
+    endpoint: env.S3_ENDPOINT,
+    accessKeyId: env.S3_ACCESS_KEY_ID,
+    secretAccessKey: env.S3_SECRET_ACCESS_KEY,
     region: env.S3_REGION
   })
 }
@@ -35,7 +41,9 @@ async function saveFileLocally(buffer: Buffer) {
 const S3_UPLOAD_ATTEMPTS = 3
 
 async function saveFileToS3(buffer: Buffer) {
-  if (!isS3 || !s3mini) throw new Error('S3 storage not configured')
+  if (!isS3 || !s3mini) {
+    throw new Error('S3 storage not configured')
+  }
   const fileId = randomUUID()
   // The key is fixed for the whole call, so a retry just overwrites whatever a
   // previous attempt may have left behind.
@@ -43,13 +51,13 @@ async function saveFileToS3(buffer: Buffer) {
     try {
       await s3mini.putObject(fileId, buffer, undefined, undefined, undefined, buffer.length)
       return fileId
-    } catch (e) {
+    } catch (error) {
       if (attempt === S3_UPLOAD_ATTEMPTS) {
-        console.error(`Failed to upload file to S3 after ${attempt} attempts`, e)
-        throw e
+        console.error(`Failed to upload file to S3 after ${attempt} attempts`, error)
+        throw error
       }
-      console.warn(`S3 upload attempt ${attempt} failed, retrying`, e)
-      await new Promise((resolve) => setTimeout(resolve, 200 * 2 ** (attempt - 1)))
+      console.warn(`S3 upload attempt ${attempt} failed, retrying`, error)
+      await sleep(200 * 2 ** (attempt - 1))
     }
   }
 }
@@ -69,7 +77,9 @@ async function getFileLocally(fileId: string) {
 }
 
 async function getFileFromS3(fileId: string) {
-  if (!isS3 || !s3mini) throw new Error('S3 storage not configured')
+  if (!isS3 || !s3mini) {
+    throw new Error('S3 storage not configured')
+  }
   const content = await s3mini.getObjectArrayBuffer(fileId)
   return content ? Buffer.from(content) : null
 }
@@ -84,7 +94,9 @@ export async function getFile(fileId: string) {
 
 export async function listFiles() {
   if (isS3) {
-    if (!s3mini) throw new Error('S3 storage not configured')
+    if (!s3mini) {
+      throw new Error('S3 storage not configured')
+    }
     const objects = await s3mini.listObjects()
     return objects?.map((obj) => obj.Key) ?? []
   } else {
@@ -92,28 +104,30 @@ export async function listFiles() {
       await fs.mkdir(localPath, { recursive: true })
       const files = await fs.readdir(localPath)
       return files
-    } catch (e) {
-      console.log('Error listing files from local', e)
+    } catch (error) {
+      console.error('Error listing files from local', error)
       return []
     }
   }
 }
 
-export async function deleteFiles(fileIds: string[]) {
+export async function deleteFiles(fileIds: Array<string>) {
   if (isS3) {
-    if (!s3mini) throw new Error('S3 storage not configured')
+    if (!s3mini) {
+      throw new Error('S3 storage not configured')
+    }
     await s3mini.deleteObjects(fileIds)
-    console.log('Deleted files from S3', fileIds)
+    console.info('Deleted files from S3', fileIds)
   } else {
     for (const fileId of fileIds) {
       const filePath = path.join(localPath, fileId)
       try {
         await fs.unlink(filePath)
-      } catch (e) {
-        console.log('Error deleting file from local', e)
+      } catch (error) {
+        console.warn('Error deleting file from local', error)
         // Ignore if file does not exist
       }
     }
-    console.log('Deleted files from local', fileIds)
+    console.info('Deleted files from local', fileIds)
   }
 }

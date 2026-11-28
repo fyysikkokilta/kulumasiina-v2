@@ -18,17 +18,21 @@ import { inputClass } from '@/utils/form-styles'
 interface PayModalProps {
   visible: boolean
   onCancel: () => void
-  entryIds: string[]
+  entryIds: Array<string>
   onSuccess?: () => void
 }
 
 export function PayModal({ visible, onCancel, entryIds, onSuccess }: PayModalProps) {
   const formRef = useRef<HTMLFormElement>(null)
-  const [errors, setErrors] = useState<Record<string, string | string[]> | undefined>(undefined)
+  const [errors, setErrors] = useState<Record<string, string | Array<string>> | undefined>(
+    undefined
+  )
   const t = useTranslations('PayModal')
 
   useEffect(() => {
-    if (!visible) return
+    if (!visible) {
+      return
+    }
     queueMicrotask(() => setErrors(undefined))
   }, [visible])
 

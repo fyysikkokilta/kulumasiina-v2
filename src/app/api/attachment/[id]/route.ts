@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers'
-import { NextRequest, NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { NextResponse } from 'next/server'
 
 import { db } from '@/db'
 import { getFile } from '@/lib/storage'
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<'/api/a
     })
   }
 
-  let fileBuffer: Buffer | null = null
+  let fileBuffer: Buffer | null
   try {
     fileBuffer = await getFile(id)
     if (!fileBuffer) {
@@ -32,8 +33,8 @@ export async function GET(request: NextRequest, { params }: RouteContext<'/api/a
         status: 404
       })
     }
-  } catch (e) {
-    console.error(e)
+  } catch (error) {
+    console.error(error)
     return new NextResponse('File not found', {
       status: 404
     })

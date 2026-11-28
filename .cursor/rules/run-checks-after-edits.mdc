@@ -1,24 +1,21 @@
 ---
-description: Always run type checking and linting after code changes
+description: Always run linting (includes type checking) after code changes
 alwaysApply: true
 ---
 
 # Run Checks After Edits
 
-After making any code changes, always run type checking and linting to ensure code quality.
+After making any code changes, always run linting (type-aware, includes type checking) and formatting to ensure code quality.
 
 ## Required Commands
 
 Run these commands in sequence after editing code:
 
 ```bash
-# 1. Type checking
-pnpm typecheck
-
-# 2. Linting (with autofix)
+# 1. Linting with autofix (type-aware, includes type checking)
 pnpm lint --fix
 
-# 3. Format (or format:check when only verifying)
+# 2. Format (or format:check when only verifying)
 pnpm format
 ```
 
@@ -32,9 +29,8 @@ pnpm format
 
 ## Expected Behavior
 
-1. **Type checking passes**: No TypeScript errors
-2. **Linting passes**: All lint rules satisfied (or only warnings remain)
-3. **Fix issues**: If errors occur, fix them before proceeding
+1. **Linting passes**: No TypeScript errors, all lint rules satisfied (or only warnings remain)
+2. **Fix issues**: If errors occur, fix them before proceeding
 
 ## Example Workflow
 
@@ -42,11 +38,8 @@ pnpm format
 # Make code changes...
 # Then verify:
 
-pnpm typecheck
-# ✓ No errors
-
 pnpm lint --fix
-# ✓ Fixed issues automatically
+# ✓ No type errors, fixed issues automatically
 
 pnpm format
 # ✓ Formatted files

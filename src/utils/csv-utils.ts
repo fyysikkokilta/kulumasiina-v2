@@ -18,7 +18,7 @@ interface CsvInfo {
   iban: string
   govId: string | null
   submissionDate: Date
-  rows: CsvRow[]
+  rows: Array<CsvRow>
   pdf: { filename: string; data: Buffer } | null
 }
 
@@ -30,24 +30,24 @@ export function isMileage(row: CsvRow) {
   return row.isMileage
 }
 
-export function hasExpenses(rows: CsvRow[]) {
+export function hasExpenses(rows: Array<CsvRow>) {
   return rows.some(isExpense)
 }
 
-export function hasMileages(rows: CsvRow[]) {
+export function hasMileages(rows: Array<CsvRow>) {
   return rows.some(isMileage)
 }
 
 export function substring80AndRemoveNewlines(str: string) {
-  return str.substring(0, 80).replace(/\n/g, ' ')
+  return str.slice(0, 80).replaceAll('\n', ' ')
 }
 
 export function removeAllWhitespace(str: string) {
-  return str.replace(/\s/g, '')
+  return str.replaceAll(/\s/g, '')
 }
 
-export async function mergeCsvInfos(csvInfos: CsvInfo[]) {
-  const mergedCsvInfos: CsvInfo[] = []
+export async function mergeCsvInfos(csvInfos: Array<CsvInfo>) {
+  const mergedCsvInfos: Array<CsvInfo> = []
 
   for (const csvInfo of csvInfos) {
     let found = false
@@ -99,10 +99,12 @@ export async function mergeCsvInfos(csvInfos: CsvInfo[]) {
 // Payees with the same name and submission date get the same PDF filename, but
 // a ZIP cannot hold two files with the same name. Suffix duplicates (-2, -3...)
 // case-insensitively, since Windows and macOS unzip that way.
-export function withUniquePdfFilenames(csvInfos: CsvInfo[]) {
+export function withUniquePdfFilenames(csvInfos: Array<CsvInfo>) {
   const used = new Set<string>()
   return csvInfos.map((info) => {
-    if (!info.pdf) return info
+    if (!info.pdf) {
+      return info
+    }
     const original = info.pdf.filename
     const dot = original.lastIndexOf('.')
     const base = dot > 0 ? original.slice(0, dot) : original
@@ -116,8 +118,8 @@ export function withUniquePdfFilenames(csvInfos: CsvInfo[]) {
   })
 }
 
-export async function generateCsv(csvInfos: CsvInfo[]) {
-  const lines: string[] = []
+export async function generateCsv(csvInfos: Array<CsvInfo>) {
+  const lines: Array<string> = []
 
   // Merge CSV infos with the same IBAN and HETU. PDF names must be unique before
   // the CSV rows are built, since each row references its PDF by filename.
@@ -303,7 +305,7 @@ export async function generateCsv(csvInfos: CsvInfo[]) {
   }
 }
 
-async function createZipArchive(csvContent: string, csvFilename: string, pdfInfos: CsvInfo[]) {
+async function createZipArchive(csvContent: string, csvFilename: string, pdfInfos: Array<CsvInfo>) {
   // Create a BlobWriter to collect ZIP data
   const blobWriter = new BlobWriter()
   const zipWriter = new ZipWriter(blobWriter)
@@ -336,7 +338,7 @@ export function generateCsvInfoFromEntry(
   entry: EntryWithItemsAndMileages,
   pdf?: { filename: string; data: Buffer }
 ) {
-  const rows: CsvRow[] = []
+  const rows: Array<CsvRow> = []
 
   // Add items
   for (const item of entry.items) {

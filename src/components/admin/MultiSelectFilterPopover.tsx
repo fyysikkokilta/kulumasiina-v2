@@ -14,9 +14,9 @@ export interface MultiSelectFilterOption {
 }
 
 interface MultiSelectFilterPopoverProps {
-  value: string[]
-  onChange: (value: string[]) => void
-  options: MultiSelectFilterOption[]
+  value: Array<string>
+  onChange: (value: Array<string>) => void
+  options: Array<MultiSelectFilterOption>
   searchPlaceholder?: string
   resetLabel: string
   okLabel: string
@@ -43,7 +43,9 @@ export function MultiSelectFilterPopover({
   const hasValue = value.length > 0
 
   const filteredOptions = (() => {
-    if (!showSearch || !search.trim()) return options
+    if (!showSearch || !search.trim()) {
+      return options
+    }
     const q = search.toLowerCase()
     return options.filter(
       (opt) => opt.label.toLowerCase().includes(q) || opt.value.toLowerCase().includes(q)
@@ -58,8 +60,11 @@ export function MultiSelectFilterPopover({
   const toggle = (optionValue: string) => {
     setDraft((prev) => {
       const next = new Set(prev)
-      if (next.has(optionValue)) next.delete(optionValue)
-      else next.add(optionValue)
+      if (next.has(optionValue)) {
+        next.delete(optionValue)
+      } else {
+        next.add(optionValue)
+      }
       return next
     })
   }

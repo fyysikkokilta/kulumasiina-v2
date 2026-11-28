@@ -1,5 +1,6 @@
 import { compress } from 'compress-pdf'
-import { NextRequest, NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { NextResponse } from 'next/server'
 import sharp from 'sharp'
 
 import { saveFile } from '@/lib/storage'
@@ -33,8 +34,8 @@ export async function POST(request: NextRequest) {
         })
         .webp()
         .toBuffer()
-    } catch (e) {
-      console.error('Failed to compress image', e)
+    } catch (error) {
+      console.error('Failed to compress image', error)
       return new NextResponse('Failed to compress image', { status: 500 })
     }
   }

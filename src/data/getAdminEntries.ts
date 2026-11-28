@@ -1,6 +1,6 @@
 import { cacheTag } from 'next/cache'
 import { cookies } from 'next/headers'
-import { Locale } from 'next-intl'
+import type { Locale } from 'next-intl'
 
 import { redirect } from '@/i18n/navigation'
 import { db } from '@/db'

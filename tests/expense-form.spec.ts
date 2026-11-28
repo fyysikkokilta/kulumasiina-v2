@@ -45,7 +45,7 @@ test('can add an expense item with an attachment', async ({ page }) => {
     mimeType: 'application/pdf',
     buffer: Buffer.from(samplePdfBase64, 'base64')
   })
-  await expect(modal.getByLabel('Amount')).toBeVisible({ timeout: 15000 })
+  await expect(modal.getByLabel('Amount')).toBeVisible({ timeout: 15_000 })
 
   await modal.getByLabel('Amount').fill('12.50')
   await modal.getByRole('button', { name: 'OK' }).click()
@@ -104,7 +104,7 @@ test('blocks submitting item without attachment value', async ({ page }) => {
     mimeType: 'application/pdf',
     buffer: Buffer.from(samplePdfBase64, 'base64')
   })
-  await expect(modal.getByLabel('Amount')).toBeVisible({ timeout: 15000 })
+  await expect(modal.getByLabel('Amount')).toBeVisible({ timeout: 15_000 })
 
   await modal.getByRole('button', { name: 'OK' }).click()
   await expect(modal.getByText(/At least one attachment must have a monetary value/)).toBeVisible()
@@ -128,7 +128,7 @@ test('shows success screen after valid submission', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Submit' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Success!' })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('heading', { name: 'Success!' })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('button', { name: 'Submit Another' })).toBeVisible()
 })
 
@@ -144,13 +144,13 @@ test('submitting an expense and a mileage creates two entries', async ({ page })
     mimeType: 'application/pdf',
     buffer: Buffer.from(samplePdfBase64, 'base64')
   })
-  await expect(modal.getByLabel('Amount')).toBeVisible({ timeout: 15000 })
+  await expect(modal.getByLabel('Amount')).toBeVisible({ timeout: 15_000 })
   await modal.getByLabel('Amount').fill('12.50')
   await modal.getByRole('button', { name: 'OK' }).click()
 
   await addMinimalMileageAndFillCommon(page, { name: payeeName, govId: '020202A0202' })
   await page.getByRole('button', { name: 'Submit' }).click()
-  await expect(page.getByRole('heading', { name: 'Success!' })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('heading', { name: 'Success!' })).toBeVisible({ timeout: 15_000 })
 
   const entries = await db.query.entry.findMany({
     where: { name: payeeName },
@@ -350,7 +350,7 @@ test('expense item form shows error when description is empty', async ({ page })
     mimeType: 'application/pdf',
     buffer: Buffer.from(samplePdfBase64, 'base64')
   })
-  await expect(modal.getByLabel('Amount')).toBeVisible({ timeout: 15000 })
+  await expect(modal.getByLabel('Amount')).toBeVisible({ timeout: 15_000 })
   await modal.getByLabel('Amount').fill('10.00')
   await modal.getByRole('button', { name: 'OK' }).click()
 

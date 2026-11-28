@@ -9,7 +9,11 @@ import { Fragment, useCallback, useMemo, useState } from 'react'
 
 import { AdminEntryExpandedRow } from '@/components/AdminEntryExpandedRow'
 import { adminEntryTableFeatures } from '@/components/adminEntryTableFeatures'
-import { getAdminEntryTableColumns } from '@/components/AdminEntryTableColumns'
+import {
+  getAdminEntryTableColumns,
+  toDateRangeFilter,
+  toMultiSelectFilter
+} from '@/components/AdminEntryTableColumns'
 import { ApproveModal } from '@/components/ApproveModal'
 import { DeleteOldArchivedModal } from '@/components/DeleteOldArchivedModal'
 import { ItemForm } from '@/components/ItemForm'
@@ -35,11 +39,11 @@ import { calculateFormEntriesTotal } from '@/utils/entry-total-utils'
 import { isEntryItem, isEntryMileage } from '@/utils/entry-utils'
 import type { PreviewState } from '@/utils/preview-utils'
 
-const DEFAULT_COLUMN_FILTERS = [
-  { id: 'submissionDate', value: {} as { start?: string; end?: string } },
-  { id: 'name', value: [] as string[] },
-  { id: 'status', value: [] as string[] },
-  { id: 'archived', value: ['active'] as string[] }
+const DEFAULT_COLUMN_FILTERS: Array<{ id: string; value: unknown }> = [
+  { id: 'submissionDate', value: {} },
+  { id: 'name', value: [] },
+  { id: 'status', value: [] },
+  { id: 'archived', value: ['active'] }
 ]
 
 const DEFAULT_SORTING = [{ id: 'submissionDate', desc: true }]
@@ -66,16 +70,16 @@ export function AdminEntryTable({
   const locale = useLocale()
 
   const [columnFilters, setColumnFilters] =
-    useState<{ id: string; value: unknown }[]>(DEFAULT_COLUMN_FILTERS)
-  const [sorting, setSorting] = useState<{ id: string; desc: boolean }[]>(DEFAULT_SORTING)
+    useState<Array<{ id: string; value: unknown }>>(DEFAULT_COLUMN_FILTERS)
+  const [sorting, setSorting] = useState<Array<{ id: string; desc: boolean }>>(DEFAULT_SORTING)
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 })
-  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
+  const [expandedIds, setExpandedIds] = useState<Partial<Record<string, boolean>>>({})
 
-  const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
+  const [selectedRowKeys, setSelectedRowKeys] = useState<Array<React.Key>>([])
   const [approveModalVisible, setApproveModalVisible] = useState(false)
   const [payModalVisible, setPayModalVisible] = useState(false)
   const [deleteOldArchivedModalVisible, setDeleteOldArchivedModalVisible] = useState(false)
-  const [modalEntryIds, setModalEntryIds] = useState<string[]>([])
+  const [modalEntryIds, setModalEntryIds] = useState<Array<string>>([])
   const [editState, setEditState] = useState<ItemWithAttachments | Mileage | null>(null)
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
 
@@ -122,36 +126,40 @@ export function AdminEntryTable({
     (status: keyof typeof STATUS_COLORS) => t(`status.${status}`),
     [t]
   )
-  const getTargetIds = (ids?: string[]) => ids ?? selectedRowKeys.map((k) => String(k))
+  const getTargetIds = (ids?: Array<string>) => ids ?? selectedRowKeys.map(String)
 
   const handleItemUpdate = (itemData: FormItemWithAttachments) => {
-    if (!editState || !editState.id) return
+    if (!editState || !editState.id) {
+      return
+    }
     updateItem({
       id: editState.id,
       ...itemData
     })
   }
   const handleMileageUpdate = (mileageData: FormMileage) => {
-    if (!editState || !editState.id) return
+    if (!editState || !editState.id) {
+      return
+    }
     updateMileage({
       id: editState.id,
       ...mileageData
     })
   }
   const closePreview = () => setPreviewState(null)
-  const handleApprove = (ids?: string[]) => {
+  const handleApprove = (ids?: Array<string>) => {
     setModalEntryIds(getTargetIds(ids))
     setApproveModalVisible(true)
   }
-  const handleDeny = (ids?: string[]) => denyEntries({ ids: getTargetIds(ids) })
-  const handlePay = (ids?: string[]) => {
+  const handleDeny = (ids?: Array<string>) => denyEntries({ ids: getTargetIds(ids) })
+  const handlePay = (ids?: Array<string>) => {
     setModalEntryIds(getTargetIds(ids))
     setPayModalVisible(true)
   }
-  const handleArchive = (ids?: string[]) => archiveEntries({ ids: getTargetIds(ids) })
-  const handleReset = (ids?: string[]) => resetEntries({ ids: getTargetIds(ids) })
+  const handleArchive = (ids?: Array<string>) => archiveEntries({ ids: getTargetIds(ids) })
+  const handleReset = (ids?: Array<string>) => resetEntries({ ids: getTargetIds(ids) })
   const handleMultiZipDownload = () => {
-    const ids = selectedRowKeys.map((k) => String(k))
+    const ids = selectedRowKeys.map(String)
     openExportPage(locale, `/api/entry/multi/zip?entry_ids=${ids.join(',')}`)
   }
   const handleCopyClipboardText = () => {
@@ -166,7 +174,8 @@ export function AdminEntryTable({
   }, [])
 
   const rowSelectionState = useMemo(
-    () => Object.fromEntries(selectedRowKeys.map((k) => [k, true])),
+    (): Record<string, true> =>
+      Object.fromEntries(selectedRowKeys.map((k): [string, true] => [String(k), true])),
     [selectedRowKeys]
   )
 
@@ -177,16 +186,23 @@ export function AdminEntryTable({
 
   const hasFilters = columnFilters.some((f) => {
     if (f.id === 'submissionDate') {
-      const v = f.value as { start?: string; end?: string }
-      return Boolean(v?.start || v?.end)
+      const v = toDateRangeFilter(f.value)
+      return Boolean(v.start || v.end)
     }
-    const value = f.value as string[]
-    if (f.id === 'name') return value.length > 0
-    if (f.id === 'status') return value.length > 0
-    if (f.id === 'archived') return value.length !== 1 || value[0] !== 'active'
+    const value = toMultiSelectFilter(f.value)
+    if (f.id === 'name') {
+      return value.length > 0
+    }
+    if (f.id === 'status') {
+      return value.length > 0
+    }
+    if (f.id === 'archived') {
+      return value.length !== 1 || value[0] !== 'active'
+    }
+    return false
   })
 
-  const hasSorting = sorting.some((s) => s.id !== 'submissionDate' || s.desc !== true)
+  const hasSorting = sorting.some((s) => s.id !== 'submissionDate' || !s.desc)
 
   const clearFilters = useCallback(() => {
     setSorting(DEFAULT_SORTING)
@@ -242,7 +258,9 @@ export function AdminEntryTable({
       setSelectedRowKeys(Object.keys(next).filter((k) => next[k]))
     },
     enableRowSelection: (row) => {
-      if (selectedRowKeys.length === 0) return true
+      if (selectedRowKeys.length === 0) {
+        return true
+      }
       const statuses = [
         ...new Set(tableData.filter((e) => selectedRowKeys.includes(e.key)).map((e) => e.status))
       ]
@@ -328,18 +346,7 @@ export function AdminEntryTable({
                   {selectedStatus && (
                     <span className="ml-2">
                       {`(${t('selection.status')}: `}
-                      <Tag
-                        color={
-                          getStatusColor(selectedStatus) as
-                            | 'default'
-                            | 'blue'
-                            | 'green'
-                            | 'red'
-                            | 'purple'
-                            | 'orange'
-                            | 'gray'
-                        }
-                      >
+                      <Tag color={getStatusColor(selectedStatus)}>
                         {t(`status.${selectedStatus}`)}
                       </Tag>
                       {')'}
@@ -516,7 +523,7 @@ export function AdminEntryTable({
                 <Select.Root
                   value={String(pagination.pageSize)}
                   onValueChange={(v) => {
-                    if (v != null) {
+                    if (v !== null) {
                       table.setPageSize(Number(v))
                       table.setPageIndex(0)
                     }

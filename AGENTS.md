@@ -23,8 +23,8 @@ Kulumasiina v2 is an expense management application built for Fyysikkokilta (Gui
 ```bash
 pnpm dev              # Start dev server
 pnpm build            # Production build
-pnpm typecheck        # TypeScript type checking (tsc --noEmit)
-pnpm lint             # Oxlint (run lint --fix for autofix)
+pnpm typegen          # Generate Next.js route types (needed before lint on a fresh checkout)
+pnpm lint             # Oxlint, type-aware, includes type checking (run lint --fix for autofix)
 pnpm format           # Oxfmt format
 pnpm format:check     # Oxfmt check only
 pnpm db:generate      # Generate Drizzle migrations from schema
@@ -37,7 +37,7 @@ pnpm test tests/admin-actions.spec.ts  # Run a single test file
 pnpm test:node        # Node-side tests tagged @node only (no server, no DB)
 ```
 
-**After editing any code, always run `pnpm typecheck`, then `pnpm lint --fix`, then `pnpm format`.**
+**After editing any code, always run `pnpm lint --fix`, then `pnpm format`.**
 
 ## Architecture
 
@@ -67,7 +67,7 @@ Four tables with cascade deletes: `entries` → `items` → `attachments`, and `
 
 - **Import `Link`, `redirect`, `useRouter`, `usePathname` from `@/i18n/routing`** — not from `next/link` or `next/navigation` (enforced by oxlint `no-restricted-imports`)
 - **No JSX string literals** — all user-facing text must use i18n; avoid hardcoded strings in JSX
-- **Pre-commit:** lint-staged runs `tsc --noEmit`, `oxlint --fix`, and `oxfmt` on staged files. Styling: Tailwind CSS 4 with oxfmt (experimentalTailwindcss) for class sorting; single quotes, no trailing commas
+- **Pre-commit:** lint-staged runs `oxlint --fix .` (type-aware, includes type checking) on the whole repo and `oxfmt` on staged files. Styling: Tailwind CSS 4 with oxfmt (experimentalTailwindcss) for class sorting; single quotes, no trailing commas
 
 ## Commit Messages
 

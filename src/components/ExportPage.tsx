@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import type { ExportErrorPayload } from '@/lib/export-error'
+import { exportErrorPayloadSchema } from '@/lib/export-error'
 
 interface ExportPageProps {
   apiUrl: string
@@ -51,7 +52,7 @@ const triggerDownload = (url: string, filename: string) => {
   const a = document.createElement('a')
   a.href = url
   a.download = filename
-  document.body.appendChild(a)
+  document.body.append(a)
   a.click()
   document.body.removeChild(a)
 }
@@ -93,25 +94,31 @@ export function ExportPage({ apiUrl }: ExportPageProps) {
         signal: controller.signal
       })
 
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted) {
+        return
+      }
 
       if (!response.ok) {
         const contentType = response.headers.get('content-type') ?? ''
-        if (contentType.includes('application/json')) {
-          const data: ExportErrorPayload = await response.json()
-          setErrorPayload(data)
-        } else {
-          setErrorPayload({
-            code: 'INTERNAL_ERROR',
-            message: response.statusText || 'Internal server error.'
-          })
-        }
+        const parsed = contentType.includes('application/json')
+          ? exportErrorPayloadSchema.safeParse(await response.json())
+          : null
+        setErrorPayload(
+          parsed?.success
+            ? parsed.data
+            : {
+                code: 'INTERNAL_ERROR',
+                message: response.statusText || 'Internal server error.'
+              }
+        )
         setState('error')
         return
       }
 
       const blob = await response.blob()
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted) {
+        return
+      }
 
       const filename = getDownloadFilename(response.headers.get('content-disposition'))
       const url = URL.createObjectURL(blob)
@@ -122,7 +129,9 @@ export function ExportPage({ apiUrl }: ExportPageProps) {
 
       setState('success')
     } catch {
-      if (controller.signal.aborted) return
+      if (controller.signal.aborted) {
+        return
+      }
       setErrorPayload({
         code: 'INTERNAL_ERROR',
         message: t('network_error')
@@ -132,7 +141,9 @@ export function ExportPage({ apiUrl }: ExportPageProps) {
   }, [apiUrl, t])
 
   useEffect(() => {
-    if (!isApiUrlAllowed) return
+    if (!isApiUrlAllowed) {
+      return undefined
+    }
 
     const start = async () => {
       await runExport()
@@ -154,7 +165,9 @@ export function ExportPage({ apiUrl }: ExportPageProps) {
   }, [])
 
   const handleRetry = () => {
-    if (!isApiUrlAllowed) return
+    if (!isApiUrlAllowed) {
+      return
+    }
     clearDownloadUrl()
     setErrorPayload(null)
     setCopyState('idle')
@@ -163,7 +176,9 @@ export function ExportPage({ apiUrl }: ExportPageProps) {
   }
 
   const handleDownloadAgain = () => {
-    if (!downloadUrl) return
+    if (!downloadUrl) {
+      return
+    }
     triggerDownload(downloadUrl, downloadFilename)
   }
 
@@ -172,7 +187,9 @@ export function ExportPage({ apiUrl }: ExportPageProps) {
   }
 
   const handleCopyDetails = async () => {
-    if (!errorPayload) return
+    if (!errorPayload) {
+      return
+    }
     const text = JSON.stringify(errorPayload, null, 2)
 
     try {
@@ -281,7 +298,7 @@ export function ExportPage({ apiUrl }: ExportPageProps) {
             {t('back_to_admin')}
           </Button>
           {errorPayload && (
-            <Button variant="ghost" size="small" onClick={handleCopyDetails}>
+            <Button variant="ghost" size="small" onClick={() => void handleCopyDetails()}>
               {t('copy_details')}
             </Button>
           )}
