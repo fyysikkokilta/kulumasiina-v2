@@ -10,11 +10,38 @@ See `.env.example` for the full list. Key customization options:
 | --------------------------------------------- | ------------------------------------------------------ |
 | `BASE_URL`                                    | Public URL of the app (used for redirects and links)   |
 | `ADMIN_EMAILS`                                | Comma-separated emails that can access the admin panel |
+| `NOCFO_API_URL`                               | NoCFO API base URL                                     |
+| `NOCFO_API_TOKEN`                             | NoCFO API token                                        |
+| `NOCFO_BUSINESS_SLUG`                         | Business slug in NoCFO API paths                       |
 | `NEXT_PUBLIC_PRIVACY_POLICY_URL`              | Link shown for privacy policy                          |
 | `NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE`      | Rate per km for mileage claims                         |
 | `NEXT_PUBLIC_ARCHIVED_ENTRIES_AGE_LIMIT_DAYS` | Days after which archived entries can be deleted       |
 
 These can be set in `.env` or in your deployment environment.
+
+## NoCFO
+
+Pressing **Pay** with "Send to NoCFO" ticked sends each entry to NoCFO as an expense claim (one claim per entry) and approves it there, which creates a purchase invoice for the payee. Paying the invoice and matching the bank line happen in NoCFO.
+
+Set these up on the NoCFO side:
+
+- **A dedicated user for the API token.** NoCFO has no payee on the claim itself: it pays to the token owner's saved expense claim payee details. Kulumasiina overwrites those details (name and IBAN, with `-` as the home address) before every claim, so the token should not belong to someone who files their own expense claims in NoCFO. The user must be allowed to approve expense claims.
+- **The company car rate.** NoCFO computes mileage itself as kilometres × its own rate. Set the company rate for "Auto" in NoCFO's expense claim settings to `NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE`. NoCFO does not accept a rate above the tax-free one. When the rates differ, sending fails with a message that names both.
+- **The accounts.** Every bookkeeping account used on entries must exist in NoCFO with the same number.
+
+How an entry maps to a claim:
+
+| Kulumasiina         | NoCFO                                                                    |
+| ------------------- | ------------------------------------------------------------------------ |
+| Entry title         | Claim name                                                               |
+| Name and IBAN       | Payee (through the token owner's profile, copied to the claim on submit) |
+| Item                | Expense: amount is the sum of its receipts, VAT 0 %                      |
+| Item attachments    | The expense's receipt file; further attachments are added as pages       |
+| Mileage             | Trip with one leg: route, kilometres, vehicle "Auto", plate as note      |
+| Bookkeeping account | Account of the claim line                                                |
+| Payment date        | Booking date of the approval                                             |
+
+Items whose receipts sum to zero are not sent. The NoCFO claim id is stored on the entry, so pressing Pay again after a failure replaces an unfinished claim and reuses one that was already approved.
 
 ## Translations
 
