@@ -105,16 +105,14 @@ export const createEntryAction = actionClient
             .returning()
 
           // Link attachments to this item
-          if (itemData.attachments.length > 0) {
-            for (const attachmentData of itemData.attachments) {
-              await tx.insert(attachment).values({
-                itemId: itemResult.id,
-                fileId: attachmentData.fileId,
-                filename: attachmentData.filename,
-                value: attachmentData.value,
-                isNotReceipt: attachmentData.isNotReceipt
-              })
-            }
+          for (const attachmentData of itemData.attachments) {
+            await tx.insert(attachment).values({
+              itemId: itemResult.id,
+              fileId: attachmentData.fileId,
+              filename: attachmentData.filename,
+              value: attachmentData.value,
+              isNotReceipt: attachmentData.isNotReceipt
+            })
           }
         }
 
@@ -184,16 +182,14 @@ export const createEntryAction = actionClient
             .returning()
 
           // Link attachments to this item
-          if (itemData.attachments.length > 0) {
-            for (const attachmentData of itemData.attachments) {
-              await tx.insert(attachment).values({
-                itemId: innerItemResult.id,
-                fileId: attachmentData.fileId,
-                filename: attachmentData.filename,
-                value: attachmentData.value,
-                isNotReceipt: attachmentData.isNotReceipt
-              })
-            }
+          for (const attachmentData of itemData.attachments) {
+            await tx.insert(attachment).values({
+              itemId: innerItemResult.id,
+              fileId: attachmentData.fileId,
+              filename: attachmentData.filename,
+              value: attachmentData.value,
+              isNotReceipt: attachmentData.isNotReceipt
+            })
           }
         }
       }
