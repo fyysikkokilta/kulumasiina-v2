@@ -29,14 +29,14 @@
     "@react-pdf/renderer": "^4.9.2",
     "@t3-oss/env-nextjs": "^0.13.11",
     "@tanstack/react-table": "^9.3.1",
-    "@zip.js/zip.js": "^2.25.0",
+    "@zip.js/zip.js": "^2.25.1",
     "compress-pdf": "^0.7.0",
     "dayjs": "^1.11.23",
     "dotenv": "^18.0.10",
     "drizzle-orm": "1.0.0-rc.6",
     "ibantools": "^4.5.4",
-    "jose": "^6.2.18",
-    "lucide-react": "^1.82.0",
+    "jose": "^6.2.19",
+    "lucide-react": "^1.84.0",
     "next": "^16.4.6",
     "next-intl": "^4.16.2",
     "next-safe-action": "^8.7.4",
@@ -44,7 +44,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "s3mini": "^1.0.3",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
@@ -59,17 +59,17 @@
     "@types/react-dom": "^19.3.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "drizzle-kit": "1.0.0-rc.6",
-    "lint-staged": "^17.6.2",
-    "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
+    "lint-staged": "^17.6.3",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
     "postcss": "^8.5.34",
     "simple-git-hooks": "^2.14.0",
     "tailwindcss": "^4.3.5",
-    "tsrs": "7.1.0-beta.tsrs5",
+    "tsrs": "7.1.0-beta.tsrs6",
     "typescript": "^7.0.2"
   },
   "simple-git-hooks": {
     "pre-commit": "NODE_OPTIONS='--experimental-strip-types' pnpm exec lint-staged"
   },
-  "packageManager": "pnpm@12.14.0"
+  "packageManager": "pnpm@12.25.1"
 }
