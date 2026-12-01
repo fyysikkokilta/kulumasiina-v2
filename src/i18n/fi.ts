@@ -202,8 +202,6 @@ const fi = {
     },
     actions: {
       pdf: 'PDF',
-      csv: 'CSV',
-      zip: 'ZIP',
       edit: 'Muokkaa',
       approve: 'Hyväksy',
       deny: 'Hylkää',
@@ -222,7 +220,6 @@ const fi = {
       mark_as_paid: 'Merkitse maksetuiksi',
       reset_selected: 'Nollaa valitut',
       archive_selected: 'Arkistoi valitut',
-      download_zip: 'Lataa ZIP',
       remove_old_archived: 'Poista vanhat arkistoidut hakemukset ({count})',
       copy_clipboard_text: 'Kopioi leikepöydälle'
     }
@@ -247,12 +244,26 @@ const fi = {
     date_error: 'Valitse maksupäivä',
     submit: 'Merkitse maksetuiksi',
     cancel: 'Peruuta',
-    close: 'Sulje'
+    close: 'Sulje',
+    send_to_nocfo: 'Lähetä NoCFOon',
+    failed_entries: 'Ei lähetetty NoCFOon (yhä hyväksytty):',
+    error_not_approved: 'Vain hyväksytyt hakemukset voi maksaa: {titles}',
+    error_missing_accounts: 'Tilit puuttuvat hakemuksilta: {titles}',
+    failed_unknown_account: 'Tuntematon NoCFO-tili: {accounts}',
+    failed_no_lines: 'Ei lähetettävää, kaikki summat ovat nollia',
+    failed_mileage_rate:
+      'NoCFO maksaa kilometrikorvausta {nocfo} €/km mutta Kulumasiina {expected} €/km; aseta yrityksen autokorvaus NoCFOssa',
+    failed_total: 'NoCFO-kulukorvauksen summa poikkeaa hakemuksen summasta',
+    failed_payee: 'NoCFO-kulukorvaus sai eri maksunsaajan, yritä uudelleen',
+    failed_lines: 'NoCFO-kulukorvauksen rivit eivät vastaa hakemusta',
+    failed_attachment: 'Liitetiedostoa ei voitu lukea',
+    failed_nocfo: 'NoCFO-pyyntö epäonnistui',
+    failed_unexpected: 'Odottamaton virhe'
   },
   DeleteOldArchivedModal: {
     title: 'Poista vanhat arkistoidut hakemukset',
     text_1: 'Haluatko varmasti poistaa vanhat arkistoidut hakemukset? Tätä toimintoa ei voi perua.',
-    text_2: 'Varmista, että jokaisen maksetun hakemuksen PDF on arkistoitu Procountoriin.',
+    text_2: 'Varmista, että jokainen maksettu hakemus on lähetetty NoCFO:hon.',
     remove: 'Poista',
     cancel: 'Peruuta',
     close: 'Sulje'
