@@ -1,0 +1,1 @@
+ALTER TABLE "entry" ADD COLUMN "nocfo_claim_id" integer;
