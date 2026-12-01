@@ -1,657 +1,197 @@
 {
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
   "id": "22f1cd4e-3b31-4811-b119-9d424ed245e4",
   "prevIds": [
     "a5812021-b302-4f24-beb8-ed115b9bd989"
   ],
-  "version": "8",
-  "dialect": "postgres",
-  "ddl": [
+  "footprints": [
     {
-      "isRlsEnabled": false,
-      "name": "attachment",
-      "schema": "public",
-      "entityType": "tables"
-    },
-    {
-      "columns": [
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachment",
         "id"
       ],
-      "nameExplicit": false,
-      "name": "attachment_pkey",
-      "schema": "public",
-      "table": "attachment",
-      "entityType": "pks"
+      "writes": [
+        "s|colprop|public.attachment.id.default",
+        "s|colprop|public.attachment.id.type"
+      ],
+      "reads": [
+        "n|tbl|public.attachment",
+        "n|sch|public",
+        "n|col|public.attachment.id"
+      ]
     },
     {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "gen_random_uuid()",
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "schema": "public",
-      "table": "attachment",
-      "entityType": "columns"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "item_id",
-      "schema": "public",
-      "table": "attachment",
-      "entityType": "columns"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "file_id",
-      "schema": "public",
-      "table": "attachment",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "filename",
-      "schema": "public",
-      "table": "attachment",
-      "entityType": "columns"
-    },
-    {
-      "type": "real",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "value",
-      "schema": "public",
-      "table": "attachment",
-      "entityType": "columns"
-    },
-    {
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "is_not_receipt",
-      "schema": "public",
-      "table": "attachment",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "schema": "public",
-      "table": "attachment",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "schema": "public",
-      "table": "attachment",
-      "entityType": "columns"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "attachment",
         "item_id"
       ],
-      "schemaTo": "public",
-      "tableTo": "item",
-      "columnsTo": [
+      "writes": [
+        "s|colprop|public.attachment.item_id.notNull",
+        "s|colprop|public.attachment.item_id.type",
+        "s|colprop|public.attachment.item_id.default"
+      ],
+      "reads": [
+        "n|tbl|public.attachment",
+        "n|sch|public",
+        "n|col|public.attachment.item_id"
+      ],
+      "sqlHash": "c8da5d0fa3c72ce4"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entry",
         "id"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "name": "attachment_item_id_item_id_fk",
-      "schema": "public",
-      "table": "attachment",
-      "entityType": "fks"
+      "writes": [
+        "s|colprop|public.entry.id.default",
+        "s|colprop|public.entry.id.type"
+      ],
+      "reads": [
+        "n|tbl|public.entry",
+        "n|sch|public",
+        "n|col|public.entry.id"
+      ]
     },
     {
-      "isRlsEnabled": false,
-      "name": "entry",
-      "schema": "public",
-      "entityType": "tables"
-    },
-    {
-      "columns": [
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "item",
         "id"
       ],
-      "nameExplicit": false,
-      "name": "entry_pkey",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "pks"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "gen_random_uuid()",
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "name",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "contact",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "iban",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "gov_id",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "title",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "status",
-      "typeSchema": "public",
-      "notNull": true,
-      "dimensions": 0,
-      "default": "'submitted'",
-      "generated": null,
-      "identity": null,
-      "name": "status",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "submission_date",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "approval_date",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "approval_note",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "paid_date",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "rejection_date",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": "false",
-      "generated": null,
-      "identity": null,
-      "name": "archived",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "schema": "public",
-      "table": "entry",
-      "entityType": "columns"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "item",
-      "schema": "public",
-      "entityType": "tables"
-    },
-    {
-      "columns": [
-        "id"
+      "writes": [
+        "s|colprop|public.item.id.default",
+        "s|colprop|public.item.id.type"
       ],
-      "nameExplicit": false,
-      "name": "item_pkey",
-      "schema": "public",
-      "table": "item",
-      "entityType": "pks"
+      "reads": [
+        "n|tbl|public.item",
+        "n|sch|public",
+        "n|col|public.item.id"
+      ]
     },
     {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "gen_random_uuid()",
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "schema": "public",
-      "table": "item",
-      "entityType": "columns"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "entry_id",
-      "schema": "public",
-      "table": "item",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "description",
-      "schema": "public",
-      "table": "item",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "date",
-      "schema": "public",
-      "table": "item",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "account",
-      "schema": "public",
-      "table": "item",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "schema": "public",
-      "table": "item",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "schema": "public",
-      "table": "item",
-      "entityType": "columns"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "item",
         "entry_id"
       ],
-      "schemaTo": "public",
-      "tableTo": "entry",
-      "columnsTo": [
+      "writes": [
+        "s|colprop|public.item.entry_id.type",
+        "s|colprop|public.item.entry_id.default"
+      ],
+      "reads": [
+        "n|tbl|public.item",
+        "n|sch|public",
+        "n|col|public.item.entry_id"
+      ],
+      "sqlHash": "64c98a685b7f6977"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "mileage",
         "id"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "name": "item_entry_id_entry_id_fk",
-      "schema": "public",
-      "table": "item",
-      "entityType": "fks"
-    },
-    {
-      "isRlsEnabled": false,
-      "name": "mileage",
-      "schema": "public",
-      "entityType": "tables"
-    },
-    {
-      "columns": [
-        "id"
+      "writes": [
+        "s|colprop|public.mileage.id.default",
+        "s|colprop|public.mileage.id.type"
       ],
-      "nameExplicit": false,
-      "name": "mileage_pkey",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "pks"
+      "reads": [
+        "n|tbl|public.mileage",
+        "n|sch|public",
+        "n|col|public.mileage.id"
+      ]
     },
     {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "gen_random_uuid()",
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "columns"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "entry_id",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "description",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "date",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "route",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "columns"
-    },
-    {
-      "type": "real",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "distance",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "plate_no",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "columns"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "account",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "columns"
-    },
-    {
-      "type": "timestamp",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "columns"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "mileage",
         "entry_id"
       ],
-      "schemaTo": "public",
-      "tableTo": "entry",
-      "columnsTo": [
-        "id"
+      "writes": [
+        "s|colprop|public.mileage.entry_id.type",
+        "s|colprop|public.mileage.entry_id.default"
       ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "name": "mileage_entry_id_entry_id_fk",
-      "schema": "public",
-      "table": "mileage",
-      "entityType": "fks"
-    },
-    {
-      "values": [
-        "submitted",
-        "approved",
-        "paid",
-        "denied"
+      "reads": [
+        "n|tbl|public.mileage",
+        "n|sch|public",
+        "n|col|public.mileage.entry_id"
       ],
-      "name": "status",
-      "schema": "public",
-      "entityType": "enums"
+      "sqlHash": "cea4e5f079a78b76"
     }
   ],
-  "renames": []
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"attachment\",\"id\"]",
+      "set": {
+        "type": "uuid",
+        "default": "gen_random_uuid()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"attachment\",\"item_id\"]",
+      "set": {
+        "type": "uuid",
+        "notNull": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"entry\",\"id\"]",
+      "set": {
+        "type": "uuid",
+        "default": "gen_random_uuid()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"item\",\"id\"]",
+      "set": {
+        "type": "uuid",
+        "default": "gen_random_uuid()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"item\",\"entry_id\"]",
+      "set": {
+        "type": "uuid"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"mileage\",\"id\"]",
+      "set": {
+        "type": "uuid",
+        "default": "gen_random_uuid()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"mileage\",\"entry_id\"]",
+      "set": {
+        "type": "uuid"
+      }
+    }
+  ]
 }
