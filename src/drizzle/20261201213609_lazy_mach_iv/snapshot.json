@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "25bf76c8-92a1-4489-9f3c-30322622bc85",
+  "prevIds": [
+    "3d00ab76-d117-439c-bf3d-0e5b4349cbc0"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entry",
+        "nocfo_claim_id"
+      ],
+      "writes": [
+        "s|col|public.entry.nocfo_claim_id",
+        "n|col|public.entry.nocfo_claim_id",
+        "e|col|public.entry.nocfo_claim_id"
+      ],
+      "reads": [
+        "n|tbl|public.entry",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entry",
+        "name": "nocfo_claim_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
