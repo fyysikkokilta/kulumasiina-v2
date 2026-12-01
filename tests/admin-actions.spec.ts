@@ -19,6 +19,7 @@ import {
 } from './utils/admin-table'
 import {
   fetchFakeNocfoClaims,
+  fetchFakeNocfoProfile,
   fetchFakeNocfoRequests,
   seedFakeNocfoClaim
 } from './utils/fake-nocfo'
@@ -123,6 +124,7 @@ test.describe('admin actions', () => {
       }
     ])
     expect(await approvedClaimId()).toBe(claims[0].id)
+    expect(await fetchFakeNocfoProfile(NOCFO)).toEqual({ name: '', iban: '' })
   })
 
   test('pay sends mileages as trips with their own account', async ({ page }) => {
@@ -176,6 +178,7 @@ test.describe('admin actions', () => {
     await modal.getByRole('button', { name: 'Mark as Paid' }).click()
     await expect(modal).toContainText('Not sent to NoCFO')
     expect(await fetchFakeNocfoClaims(NOCFO)).toHaveLength(0)
+    expect(await fetchFakeNocfoProfile(NOCFO)).toEqual({ name: '', iban: '' })
     await modal.getByRole('button', { name: 'Cancel' }).click()
     await ensureRowExpanded(approvedRow)
     await expect(statusTag(approvedRow, 'APPROVED')).toBeVisible()

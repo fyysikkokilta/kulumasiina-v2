@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import {
   fetchFakeNocfoClaims,
+  fetchFakeNocfoProfile,
   fetchFakeNocfoRequests,
   seedFakeNocfoClaim,
   startFakeNocfo
@@ -17,7 +18,7 @@ let client: Awaited<ReturnType<typeof loadClient>>
 let server: { close(): Promise<void> } | null
 
 const receipt = { name: 'receipt.pdf', type: 'application/pdf', data: Buffer.from('%PDF-1.4') }
-const payee = { name: 'Matti Meikäläinen', iban: 'FI2112345600000785', homeAddress: '-' }
+const payee = { name: 'Matti Meikäläinen', iban: 'FI2112345600000785' }
 const expense = {
   merchant: 'Item',
   description: 'Item',
@@ -142,7 +143,17 @@ test('a rejected claim is a draft again and can be deleted', { tag: '@node' }, a
   expect(await client.getClaim(claimId)).toBeNull()
 })
 
+test('a claim cannot be submitted once the profile is cleared', { tag: '@node' }, async () => {
+  await client.savePayeeProfile(payee)
+  const claimId = await client.createClaim()
+  await client.addExpense(claimId, expense, receipt)
+  await client.clearPayeeProfile()
+  expect(await fetchFakeNocfoProfile(fake)).toEqual({ name: '', iban: '' })
+  await expect(client.submitClaim(claimId)).rejects.toMatchObject({ status: 400 })
+})
+
 test('an empty claim cannot be submitted', { tag: '@node' }, async () => {
+  await client.savePayeeProfile(payee)
   const claimId = await client.createClaim()
   await expect(client.submitClaim(claimId)).rejects.toMatchObject({ status: 400 })
 })

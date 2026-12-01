@@ -25,7 +25,7 @@ Pressing **Pay** with "Send to NoCFO" ticked sends each entry to NoCFO as an exp
 
 Set these up on the NoCFO side:
 
-- **A dedicated user for the API token.** NoCFO has no payee on the claim itself: it pays to the token owner's saved expense claim payee details. Kulumasiina overwrites those details (name and IBAN, with `-` as the home address) before every claim, so the token should not belong to someone who files their own expense claims in NoCFO. The user must be allowed to approve expense claims.
+- **A dedicated user for the API token.** NoCFO has no payee on the claim itself: it pays to the token owner's saved expense claim payee details. Kulumasiina overwrites those details (name and IBAN) before every claim and empties them again afterwards, so the token should not belong to someone who files their own expense claims in NoCFO. The user must be allowed to approve expense claims.
 - **The company car rate.** NoCFO computes mileage itself as kilometres × its own rate. Set the company rate for "Auto" in NoCFO's expense claim settings to `NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE`. NoCFO does not accept a rate above the tax-free one. When the rates differ, sending fails with a message that names both.
 - **The accounts.** Every bookkeeping account used on entries must exist in NoCFO with the same number.
 

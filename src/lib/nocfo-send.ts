@@ -7,6 +7,7 @@ import {
   addLeg,
   addTrip,
   approveClaim,
+  clearPayeeProfile,
   createClaim,
   deleteClaim,
   getClaim,
@@ -32,8 +33,6 @@ import { getFile } from '@/lib/storage'
 import { AttachmentStorageError } from '@/utils/pdf-utils'
 import { isPdf } from '@/utils/validation'
 
-// The profile requires a home address, which Kulumasiina does not collect
-const HOME_ADDRESS_PLACEHOLDER = '-'
 const DISCARD_REASON = 'Kulumasiina: sending failed, claim is sent again'
 
 /** NoCFO's own mileage rate differs from Kulumasiina's, so the amounts would differ */
@@ -183,6 +182,26 @@ async function discardClaim(claimId: number): Promise<void> {
   }
 }
 
+async function sendWithProfile(
+  entry: EntryWithItemsAndMileages,
+  paidDate: Date,
+  accountIds: Map<string, number>,
+  saveClaimId: (claimId: number) => Promise<void>
+): Promise<number> {
+  const claimId = await createClaim()
+  await saveClaimId(claimId)
+  try {
+    await sendNewClaim(claimId, entry, paidDate, accountIds)
+  } catch (error) {
+    // Best effort: the next attempt discards whatever is left, through the saved claim id
+    await discardClaim(claimId).catch((discardError: unknown) => {
+      console.error('Failed to discard NoCFO claim', claimId, discardError)
+    })
+    throw error
+  }
+  return claimId
+}
+
 /**
  * Sends the entry as an approved NoCFO expense claim and returns the claim id.
  * `saveClaimId` runs as soon as the claim exists, so a later attempt can find it:
@@ -202,21 +221,14 @@ export async function sendEntryToNocfo(
     await discardClaim(entry.nocfoClaimId)
   }
 
-  await savePayeeProfile({
-    name: entry.name,
-    iban: cleanIban(entry.iban),
-    homeAddress: HOME_ADDRESS_PLACEHOLDER
-  })
-  const claimId = await createClaim()
-  await saveClaimId(claimId)
+  await savePayeeProfile({ name: entry.name, iban: cleanIban(entry.iban) })
   try {
-    await sendNewClaim(claimId, entry, paidDate, accountIds)
-  } catch (error) {
-    // Best effort: the next attempt discards whatever is left, through the saved claim id
-    await discardClaim(claimId).catch((discardError: unknown) => {
-      console.error('Failed to discard NoCFO claim', claimId, discardError)
+    return await sendWithProfile(entry, paidDate, accountIds, saveClaimId)
+  } finally {
+    // The payee must not linger in the token owner's profile. Best effort: the next
+    // send overwrites it anyway, so a failure here does not fail the send.
+    await clearPayeeProfile().catch((clearError: unknown) => {
+      console.error('Failed to clear the NoCFO payee profile', clearError)
     })
-    throw error
   }
-  return claimId
 }

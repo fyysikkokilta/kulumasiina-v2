@@ -15,6 +15,7 @@ export class NocfoError extends Error {
 }
 
 const NOT_FOUND = 404
+const DEPARTURE_PLACEHOLDER = '-'
 
 const idSchema = z.object({ id: z.number() })
 const listOf = <T extends z.ZodType>(item: T) => z.object({ results: z.array(item) })
@@ -83,15 +84,17 @@ export async function findAccountId(number: string): Promise<number | null> {
  * NoCFO pays a claim to the API token owner's saved payee details: there is no
  * payee on the claim itself. Submitting a claim copies these details onto it.
  */
-export async function savePayeeProfile(payee: {
-  name: string
-  iban: string
-  homeAddress: string
-}): Promise<void> {
+export async function savePayeeProfile(payee: { name: string; iban: string }): Promise<void> {
+  // NoCFO wants the home address key but accepts it empty; Kulumasiina does not collect one
   await send(
     'expense_claims/profile/',
-    json('PUT', { name: payee.name, iban: payee.iban, home_address: payee.homeAddress })
+    json('PUT', { name: payee.name, iban: payee.iban, home_address: '' })
   )
+}
+
+/** Without a name and IBAN in the profile NoCFO refuses to submit a claim */
+export async function clearPayeeProfile(): Promise<void> {
+  await savePayeeProfile({ name: '', iban: '' })
 }
 
 export async function createClaim(): Promise<number> {
@@ -186,6 +189,9 @@ export async function addLeg(
     claimPath(claimId, `trips/${tripId}/legs/`),
     z.object({ rate_per_km: z.coerce.number() }),
     json('POST', {
+      // Kulumasiina has the whole route as one text. NoCFO needs a departure too, and
+      // would otherwise take the home address from the payee profile, which is empty.
+      departure_address: DEPARTURE_PLACEHOLDER,
       destination_address: leg.route,
       description: leg.description,
       departure_at: leg.departureAt,

@@ -51,10 +51,11 @@ const MAX_TEXT_LENGTH = 256
 const SUBMITTED_ROUTES = new Set(['PATCH lines/', 'POST approve/', 'POST reject/'])
 
 const text = z.string().max(MAX_TEXT_LENGTH)
+// Empty strings are accepted: that is how a profile is cleared
 const profileSchema = z.object({
-  name: z.string().min(1).max(MAX_NAME_LENGTH),
-  iban: z.string().min(1),
-  home_address: z.string().min(1)
+  name: z.string().max(MAX_NAME_LENGTH),
+  iban: z.string(),
+  home_address: z.string()
 })
 const claimPatchSchema = z.object({
   name: z.string().max(MAX_NAME_LENGTH).optional(),
@@ -75,6 +76,7 @@ const tripSchema = z.object({
 })
 const legSchema = z
   .object({
+    departure_address: z.string().min(1),
     destination_address: z.string().min(1),
     description: text,
     departure_at: z.iso.datetime(),
@@ -168,6 +170,8 @@ function createState() {
       return reply(201, { id: claim.id })
     } else if (route === 'GET /__requests') {
       return reply(200, requestLog)
+    } else if (route === 'GET /__profile') {
+      return reply(200, profile)
     } else if (route === 'GET /__claims') {
       return reply(200, claims.map(detail))
     } else {
@@ -179,6 +183,9 @@ function createState() {
   function submit(claim: Claim): Reply {
     if (claim.status !== 'DRAFT') {
       return bad('Only a draft can be submitted')
+    }
+    if (profile.name === '' || profile.iban === '') {
+      return bad('Add a name and an IBAN to your own details before submitting')
     }
     if (totalOf(claim) === 0) {
       return bad('The amount to pay is 0.00')
@@ -302,6 +309,9 @@ function createState() {
       const id = ACCOUNTS.get(url.searchParams.get('number') ?? '')
       return reply(200, { results: id === undefined ? [] : [{ id }] })
     }
+    if (route === 'GET expense_claims/profile/') {
+      return reply(200, profile)
+    }
     if (route === 'PUT expense_claims/profile/') {
       profile = profileSchema.parse(body)
       return reply(200, profile)
@@ -402,6 +412,12 @@ const fakeClaimsSchema = z.array(
 /** Requests the fake has received since the last reset or clear */
 export async function fetchFakeNocfoRequests(baseUrl: string) {
   return loggedRequestsSchema.parse(await (await fetch(`${baseUrl}/__requests`)).json())
+}
+
+/** The payee profile of the fake's only user */
+export async function fetchFakeNocfoProfile(baseUrl: string) {
+  const res = await fetch(`${baseUrl}/__profile`)
+  return z.object({ name: z.string(), iban: z.string() }).parse(await res.json())
 }
 
 /** Every claim the fake holds */
