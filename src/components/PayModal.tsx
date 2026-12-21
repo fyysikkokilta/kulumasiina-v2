@@ -5,9 +5,9 @@ import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
 import { Input } from '@base-ui/react/input'
 import { X } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { z } from 'zod'
 
 import { Button } from '@/components/ui/Button'
@@ -22,25 +22,24 @@ interface PayModalProps {
   onSuccess?: () => void
 }
 
-export function PayModal({ visible, onCancel, entryIds, onSuccess }: PayModalProps) {
+// Mounted only while visible, so every opening starts with fresh form and action state
+export function PayModal(props: PayModalProps) {
+  return props.visible ? <PayModalContent {...props} /> : null
+}
+
+function PayModalContent({ visible, onCancel, entryIds, onSuccess }: PayModalProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const [errors, setErrors] = useState<Record<string, string | Array<string>> | undefined>(
     undefined
   )
   const t = useTranslations('PayModal')
-
-  useEffect(() => {
-    if (!visible) {
-      return
-    }
-    queueMicrotask(() => setErrors(undefined))
-  }, [visible])
+  const locale = useLocale()
 
   const payFormSchema = z.object({
     date: z.iso.date(t('date_error')).transform((val) => new Date(val))
   })
 
-  const { execute, status } = useAction(payEntriesAction, {
+  const { execute, status, result } = useAction(payEntriesAction, {
     onSuccess: () => {
       setErrors(undefined)
       onSuccess?.()
@@ -50,14 +49,17 @@ export function PayModal({ visible, onCancel, entryIds, onSuccess }: PayModalPro
 
   const handleFormSubmit = (formValues: Record<string, string>) => {
     const toParse = { date: formValues.date }
-    const result = payFormSchema.safeParse(toParse)
-    if (!result.success) {
-      setErrors(z.flattenError(result.error).fieldErrors)
+    const parsed = payFormSchema.safeParse(toParse)
+    if (!parsed.success) {
+      setErrors(z.flattenError(parsed.error).fieldErrors)
       return
     }
     setErrors(undefined)
-    execute({ ids: entryIds, date: result.data.date })
-    formRef.current?.reset()
+    execute({
+      ids: entryIds,
+      date: parsed.data.date,
+      locale
+    })
   }
 
   const handleCancel = () => {
@@ -94,6 +96,12 @@ export function PayModal({ visible, onCancel, entryIds, onSuccess }: PayModalPro
               <Input type="date" className={inputClass} />
               <Field.Error className="mt-1 text-sm text-red-600" />
             </Field.Root>
+
+            {result.serverError && (
+              <div role="alert" className="text-sm text-red-600">
+                {result.serverError}
+              </div>
+            )}
 
             <div className="flex gap-2">
               <Button type="submit" variant="primary" actionStatus={status}>

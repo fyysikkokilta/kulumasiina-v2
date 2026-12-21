@@ -160,7 +160,8 @@ const fi = {
       not_receipt: 'Lisäliite',
       route: 'Reitti',
       plate_number: 'Rekisterinumero',
-      select: 'Valitse...'
+      select: 'Valitse...',
+      nocfo_error: 'Ei viety NoCFO:hon'
     },
     table_pagination: {
       previous: 'Edellinen',
@@ -202,14 +203,13 @@ const fi = {
     },
     actions: {
       pdf: 'PDF',
-      csv: 'CSV',
-      zip: 'ZIP',
       edit: 'Muokkaa',
       approve: 'Hyväksy',
       deny: 'Hylkää',
       pay: 'Merkitse maksetuiksi',
       reset: 'Nollaa',
-      archive: 'Arkistoi'
+      archive: 'Arkistoi',
+      send_to_nocfo: 'Lähetä NoCFO:hon'
     },
     selection: {
       entries_selected: '{entries, plural, =1 {hakemus} other {hakemusta}} valittu',
@@ -222,9 +222,9 @@ const fi = {
       mark_as_paid: 'Merkitse maksetuiksi',
       reset_selected: 'Nollaa valitut',
       archive_selected: 'Arkistoi valitut',
-      download_zip: 'Lataa ZIP',
       remove_old_archived: 'Poista vanhat arkistoidut hakemukset ({count})',
-      copy_clipboard_text: 'Kopioi leikepöydälle'
+      copy_clipboard_text: 'Kopioi leikepöydälle',
+      sync_nocfo: 'Hae muutokset NoCFO:sta'
     }
   },
   AdminEntryExpandedRow: {
@@ -249,10 +249,25 @@ const fi = {
     cancel: 'Peruuta',
     close: 'Sulje'
   },
+  Nocfo: {
+    not_configured: 'NoCFO-integraatiota ei ole otettu käyttöön',
+    paid_in_nocfo:
+      'Hakemus {title} merkitään maksetuksi, kun sen maksu on kohdistettu tositteeseen NoCFO:ssa',
+    locked_paid: 'Tosite on jo maksettu NoCFO:ssa. Poista ensin maksun kohdistus NoCFO:ssa.',
+    nothing_to_pay: 'Hakemuksessa ei ole maksettavaa, joten NoCFO:hon ei ole kirjattavaa',
+    missing_account:
+      'Valitse ensin kirjanpitotili jokaiselle riville. NoCFO kirjaa jokaisen rivin tilille.',
+    unknown_account: 'Tiliä {accounts} ei löydy NoCFO:sta',
+    no_payables_account: 'NoCFO:ssa ei ole asetettu ostovelkojen tiliä',
+    attachment: 'Liitetiedoston lukeminen epäonnistui',
+    request_failed: 'Yhteys NoCFO:hon epäonnistui',
+    unexpected: 'Odottamaton virhe'
+  },
   DeleteOldArchivedModal: {
     title: 'Poista vanhat arkistoidut hakemukset',
     text_1: 'Haluatko varmasti poistaa vanhat arkistoidut hakemukset? Tätä toimintoa ei voi perua.',
-    text_2: 'Varmista, että jokaisen maksetun hakemuksen PDF on arkistoitu Procountoriin.',
+    text_2:
+      'NoCFO säilyttää oman tositteensa jokaisesta hakemuksesta; hakemusten poistaminen täältä ei poista sieltä mitään.',
     remove: 'Poista',
     cancel: 'Peruuta',
     close: 'Sulje'

@@ -1,16 +1,19 @@
 'use server'
 
 import { eq } from 'drizzle-orm'
-import { updateTag } from 'next/cache'
 import { z } from 'zod'
 
 import { db } from '@/db'
 import { mileage } from '@/db/schema'
+import { nocfoEnabled } from '@/lib/nocfo'
+import { pushEntry } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
-import { actionClient } from './safeActionClient'
+import { forEachEntry, localeSchema } from './nocfoAction'
+import { actionClient, ActionError } from './safeActionClient'
 
 const MileageUpdateSchema = z.object({
   id: z.uuid(),
+  locale: localeSchema,
   description: z.string().min(1).max(500),
   date: z.date(),
   route: z.string().min(1).max(500),
@@ -33,19 +36,24 @@ export const updateMileageAction = actionClient
   .use(isAuthorizedMiddleware)
   .action(async ({ parsedInput }) => {
     const { id, description, date, route, distance, plateNo, account } = parsedInput
-    await db
-      .update(mileage)
-      .set({
-        description,
-        date,
-        route,
-        distance,
-        plateNo,
-        account
-      })
+    const [row] = await db
+      .select({ entryId: mileage.entryId })
+      .from(mileage)
       .where(eq(mileage.id, id))
 
-    updateTag('admin-entries')
+    await forEachEntry(row ? [row.entryId] : [], parsedInput.locale, async (e, voucherId, t) => {
+      // A paid voucher is settled in the books, so the entry may not drift away from it
+      if (voucherId !== null && e.status === 'paid') {
+        throw new ActionError(t('locked_paid'))
+      }
+      await db
+        .update(mileage)
+        .set({ description, date, route, distance, plateNo, account })
+        .where(eq(mileage.id, id))
+      if (nocfoEnabled()) {
+        await pushEntry(e.id)
+      }
+    })
 
     return { success: true }
   })

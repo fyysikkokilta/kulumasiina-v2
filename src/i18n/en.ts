@@ -161,7 +161,8 @@ const en = {
       not_receipt: 'Extra attachment',
       route: 'Route',
       plate_number: 'Plate Number',
-      select: 'Select...'
+      select: 'Select...',
+      nocfo_error: 'Not in NoCFO'
     },
     table_pagination: {
       previous: 'Previous',
@@ -203,14 +204,13 @@ const en = {
     },
     actions: {
       pdf: 'PDF',
-      csv: 'CSV',
-      zip: 'ZIP',
       edit: 'Edit',
       approve: 'Approve',
       deny: 'Deny',
       pay: 'Pay',
       reset: 'Reset',
-      archive: 'Archive'
+      archive: 'Archive',
+      send_to_nocfo: 'Send to NoCFO'
     },
     selection: {
       entries_selected: '{entries, plural, =1 {entry} other {entries}} selected',
@@ -223,9 +223,9 @@ const en = {
       mark_as_paid: 'Mark as Paid',
       reset_selected: 'Reset Selected',
       archive_selected: 'Archive Selected',
-      download_zip: 'Download ZIP',
       remove_old_archived: 'Remove Old Archived Entries ({count})',
-      copy_clipboard_text: 'Copy to clipboard'
+      copy_clipboard_text: 'Copy to clipboard',
+      sync_nocfo: 'Sync from NoCFO'
     }
   },
   AdminEntryExpandedRow: {
@@ -250,10 +250,25 @@ const en = {
     cancel: 'Cancel',
     close: 'Close'
   },
+  Nocfo: {
+    not_configured: 'NoCFO is not configured',
+    paid_in_nocfo:
+      'This entry turns paid when its payment is linked to the voucher in NoCFO: {title}',
+    locked_paid: 'The voucher is paid in NoCFO; unlink its payment there first',
+    nothing_to_pay: 'The entry has nothing to pay, so there is nothing to book in NoCFO',
+    missing_account:
+      'Choose a bookkeeping account for every row first: NoCFO books each row to one',
+    unknown_account: 'NoCFO has no account {accounts}',
+    no_payables_account: 'The NoCFO business has no accounts payable account set',
+    attachment: 'An attachment file could not be read',
+    request_failed: 'NoCFO request failed',
+    unexpected: 'Unexpected error'
+  },
   DeleteOldArchivedModal: {
     title: 'Remove old archived entries',
     text_1: 'Are you sure you want to remove old archived entries? This action cannot be undone.',
-    text_2: 'Make sure that for each paid entry the pdf has been archived to Procountor.',
+    text_2:
+      'NoCFO keeps its own voucher of each entry; removing entries here does not remove anything there.',
     remove: 'Remove',
     cancel: 'Cancel',
     close: 'Close'

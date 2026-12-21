@@ -1,0 +1,194 @@
+import { eq } from 'drizzle-orm'
+
+import { getSettings } from '@/data/getSettings'
+import { db } from '@/db'
+import { entry } from '@/db/schema'
+import type { EntryWithItemsAndMileages } from '@/db/types'
+import {
+  contactIdFor,
+  createVoucher,
+  deleteFile,
+  deleteVoucher,
+  findAccount,
+  getVoucher,
+  NocfoError,
+  payablesAccountId,
+  searchVoucherIds,
+  uploadFile
+} from '@/lib/nocfo'
+import type { VoucherRow } from '@/lib/nocfo-vouchers'
+import { isoDate, voucherDescription, voucherRows } from '@/lib/nocfo-vouchers'
+import { generateCombinedPDF, generatePartsFromEntry } from '@/utils/pdf-utils'
+
+const MAX_ERROR_LENGTH = 300
+
+/** A voucher with its payment linked is settled in the books: it is no longer replaced or removed */
+export class VoucherPaidError extends Error {
+  constructor() {
+    super('The NoCFO voucher is already paid')
+    this.name = 'VoucherPaidError'
+  }
+}
+
+export class NothingToPayError extends Error {
+  constructor() {
+    super('Nothing to send to NoCFO: every amount is zero')
+    this.name = 'NothingToPayError'
+  }
+}
+
+/** NoCFO books every row to an account, so every row needs one */
+export class MissingAccountError extends Error {
+  constructor() {
+    super('A row has no bookkeeping account')
+    this.name = 'MissingAccountError'
+  }
+}
+
+export class UnknownAccountError extends Error {
+  accounts: Array<string>
+
+  constructor(accounts: Array<string>) {
+    super(`NoCFO has no account ${accounts.join(', ')}`)
+    this.name = 'UnknownAccountError'
+    this.accounts = accounts
+  }
+}
+
+export class NoPayablesAccountError extends Error {
+  constructor() {
+    super('The NoCFO business has no accounts payable account')
+    this.name = 'NoPayablesAccountError'
+  }
+}
+
+/**
+ * The PDF an admin downloads (the claim, its approval and every receipt), but without
+ * the personal identity code: that is not handed to NoCFO.
+ */
+async function voucherPdf(e: EntryWithItemsAndMileages, currentRate: number) {
+  const { filename, data } = await generateCombinedPDF(
+    e.id,
+    e.status,
+    e.name,
+    e.iban,
+    null,
+    e.submissionDate,
+    e.title,
+    await generatePartsFromEntry(e, currentRate),
+    e.approvalNote,
+    e.approvalDate,
+    e.paidDate,
+    e.rejectionDate
+  )
+  return { name: filename, type: 'application/pdf', data }
+}
+
+/** The NoCFO id of each account number the rows use */
+async function accountIds(rows: Array<VoucherRow>): Promise<Map<string, number>> {
+  const numbers = [...new Set(rows.flatMap((row) => row.account ?? []))]
+  if (numbers.length === 0 || rows.some((row) => row.account === null)) {
+    throw new MissingAccountError()
+  }
+  const found = await Promise.all(numbers.map((number) => findAccount(number)))
+  const unknown = numbers.filter((_, index) => found[index] === null)
+  if (unknown.length > 0) {
+    throw new UnknownAccountError(unknown)
+  }
+  return new Map(found.flatMap((account) => (account ? [[account.number, account.id]] : [])))
+}
+
+/** Deletes an unpaid voucher and its files. One that is already gone is fine. */
+export async function removeVoucher(voucherId: number): Promise<void> {
+  const voucher = await getVoucher(voucherId)
+  if (!voucher) {
+    return
+  }
+  if (voucher.paid) {
+    throw new VoucherPaidError()
+  }
+  await deleteVoucher(voucherId)
+  for (const fileId of voucher.attachmentIds) {
+    await deleteFile(fileId)
+  }
+}
+
+/**
+ * Books the entry in NoCFO as a purchase on credit and returns the voucher id. Any
+ * earlier voucher of the entry is replaced: the stored one, and one found by the
+ * entry id in its text, which is there when a create went through but its answer was lost.
+ */
+export async function sendVoucher(e: EntryWithItemsAndMileages): Promise<number> {
+  const { mileageRate } = await getSettings()
+  const rows = voucherRows(e, mileageRate)
+  if (rows.length === 0) {
+    throw new NothingToPayError()
+  }
+  const idOf = await accountIds(rows)
+  const payables = await payablesAccountId()
+  if (payables === null) {
+    throw new NoPayablesAccountError()
+  }
+  // Built before the old voucher is removed, so a broken attachment leaves that one in place
+  const pdf = await voucherPdf(e, mileageRate)
+  const stored = e.nocfoVoucherId === null ? [] : [e.nocfoVoucherId]
+  for (const voucherId of new Set([...stored, ...(await searchVoucherIds(e.id))])) {
+    await removeVoucher(voucherId)
+  }
+  const contactId = await contactIdFor(e.name)
+  const fileId = await uploadFile(pdf)
+  try {
+    return await createVoucher({
+      date: isoDate(e.approvalDate ?? new Date()),
+      description: voucherDescription(e),
+      contactId,
+      attachmentIds: [fileId],
+      payablesAccountId: payables,
+      rows: rows.map((row) => ({
+        accountId: idOf.get(row.account ?? '') ?? 0,
+        description: row.description,
+        amountCents: row.amountCents
+      }))
+    })
+  } catch (error) {
+    await deleteFile(fileId).catch((cleanupError: unknown) => {
+      console.error('Failed to delete the uploaded NoCFO file', fileId, cleanupError)
+    })
+    throw error
+  }
+}
+
+function describe(error: unknown): string {
+  const text =
+    error instanceof NocfoError
+      ? `NoCFO answered ${error.status}: ${error.body}`
+      : error instanceof Error
+        ? error.message
+        : String(error)
+  return text.slice(0, MAX_ERROR_LENGTH)
+}
+
+/**
+ * Makes the NoCFO voucher of an approved entry match the entry, after an edit or a
+ * failed send. Never throws: a failure is stored on the entry and returned.
+ */
+export async function pushEntry(entryId: string): Promise<string | null> {
+  const e = await db.query.entry.findFirst({
+    where: { id: entryId },
+    with: { items: { with: { attachments: true } }, mileages: true }
+  })
+  if (!e || e.status !== 'approved') {
+    return null
+  }
+  try {
+    const nocfoVoucherId = await sendVoucher(e)
+    await db.update(entry).set({ nocfoVoucherId, nocfoSyncError: null }).where(eq(entry.id, e.id))
+    return null
+  } catch (error) {
+    const detail = error instanceof NocfoError ? { status: error.status, body: error.body } : error
+    console.error('Failed to send entry to NoCFO', entryId, detail)
+    const failure = describe(error)
+    await db.update(entry).set({ nocfoSyncError: failure }).where(eq(entry.id, e.id))
+    return failure
+  }
+}
