@@ -259,7 +259,6 @@ export function AdminEntryTable({
     () =>
       getAdminEntryTableColumns({
         t,
-        locale,
         toggleExpand,
         expandedIds,
         getStatusColor,
@@ -270,7 +269,6 @@ export function AdminEntryTable({
       }),
     [
       t,
-      locale,
       toggleExpand,
       expandedIds,
       getStatusColor,

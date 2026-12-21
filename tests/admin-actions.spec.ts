@@ -210,6 +210,12 @@ test.describe('admin actions', () => {
     expect((await entryRow(testEntryIds.submitted)).paidDate).toEqual(new Date('2025-02-03'))
   })
 
+  test('the pdf button downloads the pdf of the entry', async ({ page }) => {
+    const downloading = page.waitForEvent('download')
+    await rowById(page, testEntryIds.paid).getByText('PDF', { exact: true }).click()
+    expect((await downloading).suggestedFilename()).toMatch(/\.pdf$/)
+  })
+
   test('an approved entry shows a bank barcode for paying it', async ({ page }) => {
     const { row } = await approveSubmitted(page)
     await ensureRowExpanded(row)
