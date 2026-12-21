@@ -133,9 +133,7 @@ test.describe('admin actions', () => {
         payment_date: null
       }
     ])
-    // The entry turns paid when its payment is linked in NoCFO, not from here
     await ensureRowExpanded(row)
-    await expect(page.getByRole('button', { name: 'Pay' })).toBeHidden()
     await expect(page.getByRole('button', { name: 'Send to NoCFO' })).toBeHidden()
   })
 
@@ -215,8 +213,11 @@ test.describe('admin actions', () => {
   test('an approved entry shows a bank barcode for paying it', async ({ page }) => {
     const { row } = await approveSubmitted(page)
     await ensureRowExpanded(row)
-    await page.getByRole('button', { name: 'Bank barcode' }).click()
+    await page.getByRole('button', { name: 'Pay' }).first().click()
     const modal = page.getByRole('dialog')
+    // Paid comes from NoCFO for this entry, so there is nothing to mark by hand
+    await expect(modal.getByRole('button', { name: 'Mark as Paid' })).toBeHidden()
+    await expect(modal.getByText('turns paid by itself')).toBeVisible()
     await expect(modal.getByRole('img', { name: 'Bank barcode' })).toBeVisible()
     // Version 4, the IBAN without FI, 10.00 €, a made-up reference, no due date
     await expect(modal.getByText(/^4211234560000078500001000000\d{20}000000$/)).toBeVisible()
@@ -273,11 +274,11 @@ test.describe('admin actions', () => {
     const { row, voucherId } = await approveSubmitted(page)
     await actInFakeNocfo(NOCFO, voucherId, 'delete')
     await syncFromNocfo(page)
-    await expect(statusTag(row, 'Not in NoCFO')).toBeVisible()
-
     await ensureRowExpanded(row)
+    await expect(page.getByText('The NoCFO voucher no longer exists')).toBeVisible()
+
     await page.getByRole('button', { name: 'Send to NoCFO' }).click()
-    await expect(statusTag(row, 'Not in NoCFO')).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Send to NoCFO' })).toBeHidden()
     expect(await fetchFakeNocfoVouchers(NOCFO)).toMatchObject([{ total: 1000 }])
   })
 
@@ -291,7 +292,7 @@ test.describe('admin actions', () => {
     await gotoAdmin(page)
     await ensureRowExpanded(row)
     await page.getByRole('button', { name: 'Send to NoCFO' }).click()
-    await expect(statusTag(row, 'Not in NoCFO')).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Send to NoCFO' })).toBeHidden()
 
     const state = await fetchFakeNocfoState(NOCFO)
     expect(state.vouchers).toHaveLength(1)

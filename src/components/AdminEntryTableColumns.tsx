@@ -275,15 +275,7 @@ export function getAdminEntryTableColumns({
         )
       },
       cell: (info) => (
-        <>
-          <Tag color={getStatusColor(info.getValue())}>{getStatusText(info.getValue())}</Tag>
-          {info.row.original.nocfoSyncError && (
-            <>
-              {' '}
-              <Tag color="orange">{t('table.nocfo_error')}</Tag>
-            </>
-          )}
-        </>
+        <Tag color={getStatusColor(info.getValue())}>{getStatusText(info.getValue())}</Tag>
       ),
       size: 120,
       enableSorting: false,

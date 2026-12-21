@@ -209,8 +209,7 @@ const fi = {
       pay: 'Merkitse maksetuiksi',
       reset: 'Nollaa',
       archive: 'Arkistoi',
-      send_to_nocfo: 'Lähetä NoCFO:hon',
-      payment_code: 'Pankkiviivakoodi'
+      send_to_nocfo: 'Lähetä NoCFO:hon'
     },
     selection: {
       entries_selected: '{entries, plural, =1 {hakemus} other {hakemusta}} valittu',
@@ -245,6 +244,9 @@ const fi = {
   },
   PayModal: {
     title: 'Merkitse maksetuiksi',
+    title_bank: 'Maksa pankissa',
+    paid_from_nocfo:
+      'Hakemus merkitään maksetuksi automaattisesti, kun maksu on kohdistettu NoCFO:ssa.',
     date: 'Maksupäivä',
     date_error: 'Valitse maksupäivä',
     submit: 'Merkitse maksetuiksi',
@@ -266,8 +268,7 @@ const fi = {
     request_failed: 'Yhteys NoCFO:hon epäonnistui',
     unexpected: 'Odottamaton virhe'
   },
-  PaymentCodeModal: {
-    title: 'Maksa pankissa',
+  PaymentCode: {
     payee: 'Saaja',
     iban: 'IBAN',
     amount: 'Summa',
@@ -277,8 +278,7 @@ const fi = {
     reference_note:
       'Lue viivakoodi pankkisovelluksella tai liitä numerosarja pankkiin virtuaaliviivakoodina. Viivakoodiin ei voi liittää viestiä, joten maksussa käytetään tälle hakemukselle luotua viitenumeroa.',
     not_available:
-      'Pankkiviivakoodin voi luoda vain suomalaiselle IBAN-tilinumerolle ja nollaa suuremmalle summalle. Maksa yllä olevilla tiedoilla.',
-    close: 'Sulje'
+      'Pankkiviivakoodin voi luoda vain suomalaiselle IBAN-tilinumerolle ja nollaa suuremmalle summalle. Maksa yllä olevilla tiedoilla.'
   },
   IncomesRegister: {
     not_configured: 'Tulorekisterivientiä ei ole otettu käyttöön',

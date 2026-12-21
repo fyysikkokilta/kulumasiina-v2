@@ -210,8 +210,7 @@ const en = {
       pay: 'Pay',
       reset: 'Reset',
       archive: 'Archive',
-      send_to_nocfo: 'Send to NoCFO',
-      payment_code: 'Bank barcode'
+      send_to_nocfo: 'Send to NoCFO'
     },
     selection: {
       entries_selected: '{entries, plural, =1 {entry} other {entries}} selected',
@@ -246,6 +245,8 @@ const en = {
   },
   PayModal: {
     title: 'Mark as Paid',
+    title_bank: 'Pay in the bank',
+    paid_from_nocfo: 'This entry turns paid by itself when the payment is linked in NoCFO.',
     date: 'Payment Date',
     date_error: 'Please select payment date',
     submit: 'Mark as Paid',
@@ -267,8 +268,7 @@ const en = {
     request_failed: 'NoCFO request failed',
     unexpected: 'Unexpected error'
   },
-  PaymentCodeModal: {
-    title: 'Pay in the bank',
+  PaymentCode: {
     payee: 'Payee',
     iban: 'IBAN',
     amount: 'Amount',
@@ -278,8 +278,7 @@ const en = {
     reference_note:
       'Read the barcode with the bank app or paste the digits into the bank as a virtual barcode. A barcode cannot carry a message, so the payment uses a reference number made up for this entry.',
     not_available:
-      'A bank barcode is only available for a Finnish IBAN and a sum above zero. Pay with the details above.',
-    close: 'Close'
+      'A bank barcode is only available for a Finnish IBAN and a sum above zero. Pay with the details above.'
   },
   IncomesRegister: {
     not_configured: 'The Incomes Register export is not configured',

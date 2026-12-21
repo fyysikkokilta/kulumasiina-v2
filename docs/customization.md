@@ -41,13 +41,13 @@ Every approved entry is booked in NoCFO as a purchase on credit: a voucher that 
 - **Approve** creates the voucher. Every item and mileage needs an account that exists in NoCFO; otherwise, or if NoCFO refuses, the entry is not approved and the dialog shows why.
 - **Paid** comes from NoCFO: the entry turns paid when a payment is linked to the voucher there and covers it, and back to approved if the link is removed. NoCFO suggests the link when the bank payment arrives. The paid date is the date of that payment, and the PDF on the voucher is replaced with one that shows it. Entries without a voucher are still marked paid by hand.
 - **Reset** deletes the voucher and its file. An entry whose voucher is paid cannot be reset or edited: unlink the payment in NoCFO first.
-- **Editing an item, a mileage or an account** of an approved entry replaces its voucher. If that fails, the admin table marks the entry "Not in NoCFO" with the reason and offers **Send to NoCFO**.
+- **Editing an item, a mileage or an account** of an approved entry replaces its voucher. If that fails, the opened entry shows "Not in NoCFO" with the reason and offers **Send to NoCFO**.
 - **Deny, archiving and removing old archived entries** stay in Kulumasiina. NoCFO keeps its own voucher.
 - **Mileage** is an ordinary row on its account. NoCFO does not know it is an allowance, so nothing reaches its Incomes Register report: report mileage to the Incomes Register yourself, from the personal identity codes Kulumasiina stores. The codes are not sent to NoCFO: the attached PDF is the downloadable one without the code.
 
 Payment links made in NoCFO arrive when an admin opens the admin page or presses **Sync from NoCFO**, or through a webhook. The sync also makes the link itself when NoCFO suggests exactly one sure payment for a voucher (same contact, same amount, close in date), so after paying in the bank nothing more needs doing.
 
-**Bank barcode** on an approved entry shows what to pay: the payee, the sum and a Finnish bank barcode, as an image for the bank app and as digits to paste as a virtual barcode. A barcode cannot carry a message, so it uses a reference number made up from the entry id. It works for Finnish IBANs only.
+**Pay** on an approved entry shows what to pay: the payee, the sum and a Finnish bank barcode, as an image for the bank app and as digits to paste as a virtual barcode. A barcode cannot carry a message, so it uses a reference number made up from the entry id. It works for Finnish IBANs only.
 
 Set these up on the NoCFO side:
 

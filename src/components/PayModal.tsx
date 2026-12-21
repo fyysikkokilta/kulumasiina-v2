@@ -10,6 +10,8 @@ import { useAction } from 'next-safe-action/hooks'
 import { useRef, useState } from 'react'
 import { z } from 'zod'
 
+import { PaymentCode } from '@/components/PaymentCode'
+import type { PaymentCodeEntry } from '@/components/PaymentCode'
 import { Button } from '@/components/ui/Button'
 import { Required } from '@/components/ui/Required'
 import { payEntriesAction } from '@/lib/actions/payEntries'
@@ -19,6 +21,10 @@ interface PayModalProps {
   visible: boolean
   onCancel: () => void
   entryIds: Array<string>
+  /** The entry to pay, when there is only one: its bank barcode is shown */
+  entry: PaymentCodeEntry | null
+  /** False when NoCFO marks the entries paid: then there is no date to give */
+  manual: boolean
   onSuccess?: () => void
 }
 
@@ -27,7 +33,7 @@ export function PayModal(props: PayModalProps) {
   return props.visible ? <PayModalContent {...props} /> : null
 }
 
-function PayModalContent({ visible, onCancel, entryIds, onSuccess }: PayModalProps) {
+function PayModalContent({ visible, onCancel, entryIds, entry, manual, onSuccess }: PayModalProps) {
   const formRef = useRef<HTMLFormElement>(null)
   const [errors, setErrors] = useState<Record<string, string | Array<string>> | undefined>(
     undefined
@@ -75,18 +81,22 @@ function PayModalContent({ visible, onCancel, entryIds, onSuccess }: PayModalPro
         <Dialog.Popup
           className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 rounded-lg bg-white p-6 shadow-lg"
           style={{
-            maxWidth: '500px',
+            maxWidth: '640px',
             maxHeight: '90vh',
             overflow: 'auto'
           }}
         >
-          <Dialog.Title className="mb-4 text-lg font-semibold">{t('title')}</Dialog.Title>
+          <Dialog.Title className="mb-4 text-lg font-semibold">
+            {manual ? t('title') : t('title_bank')}
+          </Dialog.Title>
+          {entry && <PaymentCode entry={entry} />}
+          {!manual && <p className="text-sm text-gray-600">{t('paid_from_nocfo')}</p>}
           <Form
             ref={formRef}
             key={visible ? entryIds.join(',') : 'closed'}
             errors={errors}
             onFormSubmit={handleFormSubmit}
-            className="mb-4 space-y-4"
+            className={manual ? 'mb-4 space-y-4' : 'hidden'}
           >
             <Field.Root name="date">
               <Field.Label className="mb-1.5 block text-sm font-medium text-gray-700">

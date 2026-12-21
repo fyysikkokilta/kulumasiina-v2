@@ -19,7 +19,6 @@ import { DeleteOldArchivedModal } from '@/components/DeleteOldArchivedModal'
 import { ItemForm } from '@/components/ItemForm'
 import { MileageForm } from '@/components/MileageForm'
 import { PayModal } from '@/components/PayModal'
-import { PaymentCodeModal } from '@/components/PaymentCodeModal'
 import { PreviewModal } from '@/components/PreviewModal'
 import { useSettings } from '@/components/SettingsProvider'
 import { Button } from '@/components/ui/Button'
@@ -87,7 +86,6 @@ export function AdminEntryTable({
   const [modalEntryIds, setModalEntryIds] = useState<Array<string>>([])
   const [editState, setEditState] = useState<ItemWithAttachments | Mileage | null>(null)
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
-  const [paymentCodeId, setPaymentCodeId] = useState<string | null>(null)
 
   // The message of the last failed action, such as a change NoCFO refused
   const [actionError, setActionError] = useState<string | null>(null)
@@ -328,6 +326,7 @@ export function AdminEntryTable({
   // An entry with a NoCFO voucher turns paid when its payment is linked there
   const nonePaidInNocfo = !nocfoEnabled || selectedEntries.every((e) => e.nocfoVoucherId === null)
 
+  const modalEntries = tableData.filter((e) => modalEntryIds.includes(e.id))
   const pageRows = table.getRowModel().rows
   const totalRows = table.getSortedRowModel().rows.length
   const pageCount = table.getPageCount()
@@ -350,6 +349,8 @@ export function AdminEntryTable({
         visible={payModalVisible}
         onCancel={() => setPayModalVisible(false)}
         entryIds={modalEntryIds}
+        entry={modalEntries.length === 1 ? modalEntries[0] : null}
+        manual={!nocfoEnabled || modalEntries.every((e) => e.nocfoVoucherId === null)}
         onSuccess={() => {
           setPayModalVisible(false)
           setSelectedRowKeys([])
@@ -382,11 +383,6 @@ export function AdminEntryTable({
       />
 
       <PreviewModal previewState={previewState} closePreview={closePreview} />
-
-      <PaymentCodeModal
-        entry={tableData.find((e) => e.id === paymentCodeId) ?? null}
-        onClose={() => setPaymentCodeId(null)}
-      />
 
       <div className="space-y-4">
         <div className="flex min-h-12 items-center justify-between gap-4">
@@ -568,7 +564,6 @@ export function AdminEntryTable({
                               onApprove={handleApprove}
                               onDeny={handleDeny}
                               onPay={handlePay}
-                              onPaymentCode={setPaymentCodeId}
                               onReset={handleReset}
                               onArchive={handleArchive}
                               denyStatus={denyStatus}
