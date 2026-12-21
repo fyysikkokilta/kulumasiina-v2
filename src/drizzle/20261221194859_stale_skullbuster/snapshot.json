@@ -1,0 +1,115 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "9e7eab05-1d02-4132-892e-010b6273a593",
+  "prevIds": [
+    "3d00ab76-d117-439c-bf3d-0e5b4349cbc0"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entry",
+        "nocfo_voucher_id"
+      ],
+      "writes": [
+        "s|col|public.entry.nocfo_voucher_id",
+        "n|col|public.entry.nocfo_voucher_id",
+        "e|col|public.entry.nocfo_voucher_id"
+      ],
+      "reads": [
+        "n|tbl|public.entry",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entry",
+        "nocfo_sync_error"
+      ],
+      "writes": [
+        "s|col|public.entry.nocfo_sync_error",
+        "n|col|public.entry.nocfo_sync_error",
+        "e|col|public.entry.nocfo_sync_error"
+      ],
+      "reads": [
+        "n|tbl|public.entry",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "mileage",
+        "rate"
+      ],
+      "writes": [
+        "s|col|public.mileage.rate",
+        "n|col|public.mileage.rate",
+        "e|col|public.mileage.rate"
+      ],
+      "reads": [
+        "n|tbl|public.mileage",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entry",
+        "name": "nocfo_voucher_id",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entry",
+        "name": "nocfo_sync_error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "mileage",
+        "name": "rate",
+        "type": "real",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}
