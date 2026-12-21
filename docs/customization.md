@@ -10,11 +10,66 @@ See `.env.example` for the full list. Key customization options:
 | --------------------------------------------- | ------------------------------------------------------ |
 | `BASE_URL`                                    | Public URL of the app (used for redirects and links)   |
 | `ADMIN_EMAILS`                                | Comma-separated emails that can access the admin panel |
+| `NOCFO_API_URL`                               | NoCFO API base URL                                     |
+| `NOCFO_API_TOKEN`                             | NoCFO API token                                        |
+| `NOCFO_BUSINESS_SLUG`                         | Business slug in NoCFO API paths                       |
+| `NOCFO_WEBHOOK_USERNAME`                      | Basic auth username of the NoCFO webhook               |
+| `NOCFO_WEBHOOK_PASSWORD`                      | Basic auth password of the NoCFO webhook               |
 | `NEXT_PUBLIC_PRIVACY_POLICY_URL`              | Link shown for privacy policy                          |
 | `NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE`      | Rate per km for mileage claims                         |
 | `NEXT_PUBLIC_ARCHIVED_ENTRIES_AGE_LIMIT_DAYS` | Days after which archived entries can be deleted       |
 
 These can be set in `.env` or in your deployment environment.
+
+## NoCFO
+
+The integration is on when `NOCFO_API_TOKEN` and `NOCFO_BUSINESS_SLUG` are set. Without them Kulumasiina works alone: every status is set by hand, the mileage rate is `NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE` and the accounts are the list in `src/utils/bookkeeping-accounts.ts`.
+
+With it on, NoCFO is where the settings live:
+
+- **Mileage rate** is NoCFO's car rate for today (the business's own rate if it has one, else the tax-free one). It is saved on each mileage when the claim is submitted, so a later change of the rate does not change old claims. Mileages from before this was stored use the current rate.
+- **Bookkeeping accounts** are the expense and accrued liability accounts shown in NoCFO.
+
+Both are cached for an hour. If NoCFO cannot be reached, the env rate and the built-in account list are used instead.
+
+Every approved entry is booked in NoCFO as a purchase on credit: a voucher that debits each row's account and credits accounts payable.
+
+- **Approve** creates the voucher. Every item and mileage needs an account that exists in NoCFO; otherwise, or if NoCFO refuses, the entry is not approved and the dialog shows why.
+- **Paid** comes from NoCFO: the entry turns paid when a payment is linked to the voucher there and covers it, and back to approved if the link is removed. NoCFO suggests the link when the bank payment arrives. Entries without a voucher are still marked paid by hand.
+- **Reset** deletes the voucher and its file. An entry whose voucher is paid cannot be reset or edited: unlink the payment in NoCFO first.
+- **Editing an item, a mileage or an account** of an approved entry replaces its voucher. If that fails, the admin table marks the entry "Not in NoCFO" with the reason and offers **Send to NoCFO**.
+- **Deny, archiving and removing old archived entries** stay in Kulumasiina. NoCFO keeps its own voucher.
+- **Mileage** is an ordinary row on its account. NoCFO does not know it is an allowance, so nothing reaches its Incomes Register report: report mileage to the Incomes Register yourself, from the personal identity codes Kulumasiina stores. The codes are not sent to NoCFO: the attached PDF is the downloadable one without the code.
+
+Payment links made in NoCFO arrive when an admin presses **Sync from NoCFO**, or through a webhook.
+
+Set these up on the NoCFO side:
+
+- **An API token** for the business, in `NOCFO_API_TOKEN`.
+- **An accounts payable account** in the business settings; the vouchers credit it.
+- **A webhook subscription** whose target is `<BASE_URL>/api/nocfo/webhook`, with basic auth: the username is `NOCFO_WEBHOOK_USERNAME` and the password `NOCFO_WEBHOOK_PASSWORD`. Without a password the route answers 404.
+
+  ```bash
+  curl -X POST "https://api.nocfo.io/v1/business/<slug>/webhook_subscriptions/" \
+    -H "Authorization: Token <token>" -H "Content-Type: application/json" \
+    -d '{"name":"Kulumasiina","target_url":"<BASE_URL>/api/nocfo/webhook","basic_auth_username":"kulumasiina","basic_auth_password":"<password>"}'
+  ```
+
+  NoCFO does not document which events a subscription sends. Kulumasiina ignores the payload and runs a full sync on every call. Whether linking a payment to a voucher triggers a call has not been verified; until it is, use **Sync from NoCFO**.
+
+What is sent:
+
+| Kulumasiina                 | NoCFO voucher                                                        |
+| --------------------------- | -------------------------------------------------------------------- |
+| Approval date               | Date                                                                 |
+| Title, name, IBAN, entry id | Description (a voucher has no bank account field)                    |
+| Name                        | Contact (a person, created if missing)                               |
+| Item                        | Debit row on the item's account: description, sum of its receipts    |
+| Mileage                     | Debit row on its account: description, route, distance, plate number |
+| Total                       | Credit on accounts payable                                           |
+| Entry PDF with receipts     | Attachment                                                           |
+
+Items whose receipts sum to zero are left out. The entry id in the description is how Kulumasiina finds a voucher again.
 
 ## Translations
 
