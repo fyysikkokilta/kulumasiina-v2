@@ -14,10 +14,11 @@ import {
   NocfoError,
   payablesAccountId,
   searchVoucherIds,
+  setVoucherFiles,
   uploadFile
 } from '@/lib/nocfo'
 import type { VoucherRow } from '@/lib/nocfo-vouchers'
-import { isoDate, voucherDescription, voucherRows } from '@/lib/nocfo-vouchers'
+import { isoDate, voucherDescription, voucherMarker, voucherRows } from '@/lib/nocfo-vouchers'
 import { generateCombinedPDF, generatePartsFromEntry } from '@/utils/pdf-utils'
 
 const MAX_ERROR_LENGTH = 300
@@ -98,6 +99,30 @@ async function accountIds(rows: Array<VoucherRow>): Promise<Map<string, number>>
   return new Map(found.flatMap((account) => (account ? [[account.number, account.id]] : [])))
 }
 
+/**
+ * Swaps the PDF of a voucher for one that shows the entry as it is now, such as with
+ * its payment date. The voucher itself and its payment link are left alone.
+ */
+export async function replaceVoucherPdf(
+  e: EntryWithItemsAndMileages,
+  voucherId: number,
+  oldFileIds: Array<number>
+): Promise<void> {
+  const { mileageRate } = await getSettings()
+  const fileId = await uploadFile(await voucherPdf(e, mileageRate))
+  try {
+    await setVoucherFiles(voucherId, [fileId])
+  } catch (error) {
+    await deleteFile(fileId).catch((cleanupError: unknown) => {
+      console.error('Failed to delete the uploaded NoCFO file', fileId, cleanupError)
+    })
+    throw error
+  }
+  for (const oldFileId of oldFileIds) {
+    await deleteFile(oldFileId)
+  }
+}
+
 /** Deletes an unpaid voucher and its files. One that is already gone is fine. */
 export async function removeVoucher(voucherId: number): Promise<void> {
   const voucher = await getVoucher(voucherId)
@@ -132,7 +157,7 @@ export async function sendVoucher(e: EntryWithItemsAndMileages): Promise<number>
   // Built before the old voucher is removed, so a broken attachment leaves that one in place
   const pdf = await voucherPdf(e, mileageRate)
   const stored = e.nocfoVoucherId === null ? [] : [e.nocfoVoucherId]
-  for (const voucherId of new Set([...stored, ...(await searchVoucherIds(e.id))])) {
+  for (const voucherId of new Set([...stored, ...(await searchVoucherIds(voucherMarker(e.id)))])) {
     await removeVoucher(voucherId)
   }
   const contactId = await contactIdFor(e.name)

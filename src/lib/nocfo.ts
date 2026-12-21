@@ -40,6 +40,9 @@ const pairSchema = z.object({
 const voucherSchema = z.object({
   id: z.number(),
   attachment_ids: z.array(z.number()).default([]),
+  relations: z
+    .array(z.object({ related_document_summary: z.object({ date: z.iso.date() }).nullish() }))
+    .default([]),
   relation_network_signals: z.object({ ACCRUAL_PAIR: pairSchema.nullish() }).nullish()
 })
 const ratesSchema = z.object({
@@ -53,6 +56,8 @@ export type NocfoVoucher = {
   attachmentIds: Array<number>
   /** The linked payments cover what the voucher owes */
   paid: boolean
+  /** Date of the latest linked payment */
+  paidDate: string | null
 }
 export type NewNocfoVoucher = {
   date: string
@@ -196,10 +201,14 @@ export async function getVoucher(voucherId: number): Promise<NocfoVoucher | null
     const voucher = await get(`document/${voucherId}/`, voucherSchema)
     const pair = voucher.relation_network_signals?.ACCRUAL_PAIR
     const owed = pair?.invoice_total ?? null
+    const dates = voucher.relations
+      .flatMap((relation) => relation.related_document_summary?.date ?? [])
+      .toSorted()
     return {
       id: voucher.id,
       attachmentIds: voucher.attachment_ids,
-      paid: owed !== null && owed > 0 && (pair?.payment_total ?? 0) >= owed
+      paid: owed !== null && owed > 0 && (pair?.payment_total ?? 0) >= owed,
+      paidDate: dates.at(-1) ?? null
     }
   } catch (error) {
     if (isNotFound(error)) {
@@ -209,10 +218,30 @@ export async function getVoucher(voucherId: number): Promise<NocfoVoucher | null
   }
 }
 
-/** Ids of the vouchers whose text mentions the term */
-export async function searchVoucherIds(term: string): Promise<Array<number>> {
-  const { results } = await get(`document/?search=${encodeURIComponent(term)}`, page(idSchema))
-  return results.map((voucher) => voucher.id)
+/** Replaces the files of a voucher. NoCFO allows this on a paid voucher too. */
+export async function setVoucherFiles(
+  voucherId: number,
+  attachmentIds: Array<number>
+): Promise<void> {
+  await send(`document/${voucherId}/`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ attachment_ids: attachmentIds })
+  })
+}
+
+/**
+ * Ids of the vouchers whose description ends with the marker. NoCFO's search is loose,
+ * and the ids are used to delete vouchers, so each hit is checked here again.
+ */
+export async function searchVoucherIds(marker: string): Promise<Array<number>> {
+  const { results } = await get(
+    `document/?search=${encodeURIComponent(marker)}`,
+    page(z.object({ id: z.number(), description: z.string().nullish() }))
+  )
+  return results
+    .filter((voucher) => voucher.description?.endsWith(marker))
+    .map((voucher) => voucher.id)
 }
 
 export async function deleteVoucher(voucherId: number): Promise<void> {

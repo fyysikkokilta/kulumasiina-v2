@@ -1,25 +1,58 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 import { db } from '@/db'
 import { entry } from '@/db/schema'
-import type { Entry } from '@/db/types'
+import type { EntryWithItemsAndMileages } from '@/db/types'
 import { getVoucher } from '@/lib/nocfo'
+import type { NocfoVoucher } from '@/lib/nocfo'
+import { replaceVoucherPdf } from '@/lib/nocfo-send'
 
 const MISSING_VOUCHER = 'The NoCFO voucher no longer exists'
 
-async function syncEntry(e: Entry, voucherId: number): Promise<void> {
+type Change = Partial<typeof entry.$inferInsert>
+
+/**
+ * Writes the change only if the entry still has the status and the voucher the sync
+ * read: an admin may have reset or resent it while NoCFO was being asked.
+ */
+async function change(e: EntryWithItemsAndMileages, voucherId: number, set: Change) {
+  const rows = await db
+    .update(entry)
+    .set(set)
+    .where(and(eq(entry.id, e.id), eq(entry.status, e.status), eq(entry.nocfoVoucherId, voucherId)))
+    .returning({ id: entry.id })
+  return rows.length > 0
+}
+
+/** The PDF in NoCFO shows the payment date, so it is rebuilt when that date changes */
+async function refreshPdf(e: EntryWithItemsAndMileages, voucher: NocfoVoucher) {
+  // ponytail: a failed swap is only logged and the old PDF stays; store it on the
+  // entry and offer a retry if stale PDFs ever turn up.
+  await replaceVoucherPdf(e, voucher.id, voucher.attachmentIds).catch((error: unknown) => {
+    console.error('Failed to replace the NoCFO voucher PDF', e.id, error)
+  })
+}
+
+async function syncEntry(e: EntryWithItemsAndMileages, voucherId: number): Promise<void> {
   const voucher = await getVoucher(voucherId)
   if (!voucher) {
-    // Someone deleted it in NoCFO. The entry stays approved and can be sent again.
-    await db
-      .update(entry)
-      .set({ nocfoVoucherId: null, nocfoSyncError: MISSING_VOUCHER })
-      .where(eq(entry.id, e.id))
+    // Someone deleted it in NoCFO. An approved entry can be sent again. A paid one
+    // keeps its voucher id, and so its lock, until an admin resets it.
+    const forget = e.status === 'approved' ? { nocfoVoucherId: null } : {}
+    await change(e, voucherId, { ...forget, nocfoSyncError: MISSING_VOUCHER })
   } else if (voucher.paid && e.status === 'approved') {
-    // The paid date is when the sync saw the payment, not the payment's own date
-    await db.update(entry).set({ status: 'paid', paidDate: new Date() }).where(eq(entry.id, e.id))
+    const paid = {
+      status: 'paid' as const,
+      paidDate: voucher.paidDate === null ? new Date() : new Date(voucher.paidDate)
+    }
+    if (await change(e, voucherId, paid)) {
+      await refreshPdf({ ...e, ...paid }, voucher)
+    }
   } else if (!voucher.paid && e.status === 'paid') {
-    await db.update(entry).set({ status: 'approved', paidDate: null }).where(eq(entry.id, e.id))
+    const unpaid = { status: 'approved' as const, paidDate: null }
+    if (await change(e, voucherId, unpaid)) {
+      await refreshPdf({ ...e, ...unpaid }, voucher)
+    }
   }
 }
 
@@ -28,7 +61,8 @@ export async function syncFromNocfo(): Promise<void> {
   // ponytail: one request per unarchived entry with a voucher. Use the voucher
   // list with a date filter instead if this ever gets slow.
   const entries = await db.query.entry.findMany({
-    where: { nocfoVoucherId: { isNotNull: true } }
+    where: { nocfoVoucherId: { isNotNull: true } },
+    with: { items: { with: { attachments: true } }, mileages: true }
   })
   for (const e of entries) {
     if (e.nocfoVoucherId !== null && !e.archived) {

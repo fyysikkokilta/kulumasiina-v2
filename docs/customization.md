@@ -35,7 +35,7 @@ Both are cached for an hour. If NoCFO cannot be reached, the env rate and the bu
 Every approved entry is booked in NoCFO as a purchase on credit: a voucher that debits each row's account and credits accounts payable.
 
 - **Approve** creates the voucher. Every item and mileage needs an account that exists in NoCFO; otherwise, or if NoCFO refuses, the entry is not approved and the dialog shows why.
-- **Paid** comes from NoCFO: the entry turns paid when a payment is linked to the voucher there and covers it, and back to approved if the link is removed. NoCFO suggests the link when the bank payment arrives. Entries without a voucher are still marked paid by hand.
+- **Paid** comes from NoCFO: the entry turns paid when a payment is linked to the voucher there and covers it, and back to approved if the link is removed. NoCFO suggests the link when the bank payment arrives. The paid date is the date of that payment, and the PDF on the voucher is replaced with one that shows it. Entries without a voucher are still marked paid by hand.
 - **Reset** deletes the voucher and its file. An entry whose voucher is paid cannot be reset or edited: unlink the payment in NoCFO first.
 - **Editing an item, a mileage or an account** of an approved entry replaces its voucher. If that fails, the admin table marks the entry "Not in NoCFO" with the reason and offers **Send to NoCFO**.
 - **Deny, archiving and removing old archived entries** stay in Kulumasiina. NoCFO keeps its own voucher.

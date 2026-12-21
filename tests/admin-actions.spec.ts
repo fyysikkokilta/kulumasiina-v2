@@ -185,10 +185,16 @@ test.describe('admin actions', () => {
     page
   }) => {
     const { row, voucherId } = await approveSubmitted(page)
+    const [approvedPdf] = (await fetchFakeNocfoState(NOCFO)).files
     await actInFakeNocfo(NOCFO, voucherId, 'pay', { date: '2025-02-01' })
     await syncFromNocfo(page)
     await expect(statusTag(row, 'PAID')).toBeVisible()
-    expect((await entryRow(testEntryIds.submitted)).paidDate).not.toBeNull()
+    expect((await entryRow(testEntryIds.submitted)).paidDate).toEqual(new Date('2025-02-01'))
+    // The voucher got a new PDF, one that shows the payment date; the old file is gone
+    const paidState = await fetchFakeNocfoState(NOCFO)
+    expect(paidState.vouchers).toMatchObject([{ id: voucherId, file_names: [expect.any(String)] }])
+    expect(paidState.files).toHaveLength(1)
+    expect(paidState.files[0].id).not.toBe(approvedPdf.id)
 
     await actInFakeNocfo(NOCFO, voucherId, 'unpay')
     await syncFromNocfo(page)
@@ -225,6 +231,22 @@ test.describe('admin actions', () => {
     await expect(page.getByText('The voucher is paid in NoCFO')).toBeVisible()
     await expect(statusTag(row, 'PAID')).toBeVisible()
     expect(await fetchFakeNocfoVouchers(NOCFO)).toHaveLength(1)
+  })
+
+  test('a paid entry whose voucher vanished from nocfo stays locked', async ({ page }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+    await actInFakeNocfo(NOCFO, voucherId, 'pay', { date: '2025-02-01' })
+    await syncFromNocfo(page)
+    await expect(statusTag(row, 'PAID')).toBeVisible()
+    await actInFakeNocfo(NOCFO, voucherId, 'delete')
+    await syncFromNocfo(page)
+    await expect
+      .poll(async () => (await entryRow(testEntryIds.submitted)).nocfoSyncError)
+      .toBe('The NoCFO voucher no longer exists')
+    expect(await entryRow(testEntryIds.submitted)).toMatchObject({
+      status: 'paid',
+      nocfoVoucherId: voucherId
+    })
   })
 
   test('a voucher deleted in nocfo is flagged and can be sent again', async ({ page }) => {

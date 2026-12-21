@@ -116,11 +116,17 @@ test(
   { tag: '@node' },
   async () => {
     const id = await createVoucher()
-    expect(await client.getVoucher(id)).toMatchObject({ id, paid: false })
+    expect(await client.getVoucher(id)).toMatchObject({ id, paid: false, paidDate: null })
     await actInFakeNocfo(fake, id, 'pay', { date: '2026-10-09' })
-    expect(await client.getVoucher(id)).toMatchObject({ paid: true })
+    expect(await client.getVoucher(id)).toMatchObject({ paid: true, paidDate: '2026-10-09' })
+    // The file of a paid voucher can still be replaced
+    const fileId = await client.uploadFile({ ...pdf, name: 'paid.pdf' })
+    await client.setVoucherFiles(id, [fileId])
+    expect(await fetchFakeNocfoVouchers(fake)).toMatchObject([{ file_names: ['paid.pdf'] }])
     await actInFakeNocfo(fake, id, 'unpay')
     expect(await client.searchVoucherIds('Kulumasiina aaaaaaaa')).toEqual([id])
+    // A voucher that only mentions the marker is not this entry's voucher
+    expect(await client.searchVoucherIds('Kulumasiina')).toEqual([])
     await client.deleteVoucher(id)
     expect(await client.getVoucher(id)).toBeNull()
     expect(await client.searchVoucherIds('Kulumasiina aaaaaaaa')).toEqual([])

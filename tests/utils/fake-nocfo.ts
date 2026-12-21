@@ -52,6 +52,7 @@ const voucherSchema = z.object({
       .min(1)
   })
 })
+const filesPatchSchema = z.object({ attachment_ids: z.array(z.number()) })
 const actSchema = z.enum(['pay', 'unpay', 'delete'])
 
 type Contact = z.infer<typeof contactSchema> & { id: number }
@@ -70,6 +71,10 @@ const owed = (voucher: Voucher) =>
 // A voucher as NoCFO returns it: a linked payment shows as a relation and as totals
 const detail = (voucher: Voucher) => ({
   ...voucher,
+  relations:
+    voucher.payment_date === null
+      ? []
+      : [{ related_document_summary: { date: voucher.payment_date } }],
   relation_network_signals: {
     ACCRUAL_PAIR: {
       invoice_total: voucher.payment_date === null ? null : owed(voucher),
@@ -170,7 +175,7 @@ function createState() {
     return notFound
   }
 
-  function voucherRoute(method: string, id: number): Reply {
+  function voucherRoute(method: string, id: number, body: JsonBody): Reply {
     const voucher = vouchers.find((candidate) => candidate.id === id)
     if (!voucher) {
       return notFound
@@ -178,6 +183,15 @@ function createState() {
     if (method === 'DELETE') {
       vouchers = vouchers.filter((candidate) => candidate.id !== id)
       return reply(204, null)
+    }
+    if (method === 'PATCH') {
+      const { attachment_ids } = filesPatchSchema.parse(body)
+      if (attachment_ids.some((fileId) => !files.some((file) => file.id === fileId))) {
+        return reply(400, { attachment_ids: ['Unknown file'] })
+      }
+      const patched = { ...voucher, attachment_ids }
+      vouchers = vouchers.map((candidate) => (candidate.id === id ? patched : candidate))
+      return reply(200, detail(patched))
     }
     return method === 'GET' ? reply(200, detail(voucher)) : notFound
   }
@@ -226,7 +240,7 @@ function createState() {
     }
     const one = /^(document|files)\/(\d+)\/$/.exec(resource)
     if (one?.[1] === 'document') {
-      return voucherRoute(method, Number(one[2]))
+      return voucherRoute(method, Number(one[2]), body)
     }
     if (one && method === 'DELETE') {
       const known = files.some((file) => file.id === Number(one[2]))

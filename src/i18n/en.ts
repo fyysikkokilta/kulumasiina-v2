@@ -254,6 +254,7 @@ const en = {
     not_configured: 'NoCFO is not configured',
     paid_in_nocfo:
       'This entry turns paid when its payment is linked to the voucher in NoCFO: {title}',
+    not_submitted: 'Only a submitted entry can be approved: {title}',
     locked_paid: 'The voucher is paid in NoCFO; unlink its payment there first',
     nothing_to_pay: 'The entry has nothing to pay, so there is nothing to book in NoCFO',
     missing_account:

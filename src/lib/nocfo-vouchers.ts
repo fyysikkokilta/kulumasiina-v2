@@ -58,9 +58,12 @@ export function voucherRows(
  * The voucher text: the title, who is paid and where to. A voucher has no field for a
  * bank account, and the entry id at the end is how the voucher is found again.
  */
+/** The text that ends the description of the entry's voucher, and of no other voucher */
+export const voucherMarker = (entryId: string) => `Kulumasiina ${entryId}`
+
 export function voucherDescription(entry: EntryWithItemsAndMileages): string {
   const iban = entry.iban.replaceAll(/\s/g, '').toUpperCase()
-  const tail = ` · ${iban} · Kulumasiina ${entry.id}`
+  const tail = ` · ${iban} · ${voucherMarker(entry.id)}`
   const head = truncate(`${entry.title} · ${entry.name}`, MAX_DESCRIPTION_LENGTH - tail.length)
   return head + tail
 }
