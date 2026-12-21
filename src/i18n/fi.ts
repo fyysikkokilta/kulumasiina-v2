@@ -209,7 +209,8 @@ const fi = {
       pay: 'Merkitse maksetuiksi',
       reset: 'Nollaa',
       archive: 'Arkistoi',
-      send_to_nocfo: 'Lähetä NoCFO:hon'
+      send_to_nocfo: 'Lähetä NoCFO:hon',
+      payment_code: 'Pankkiviivakoodi'
     },
     selection: {
       entries_selected: '{entries, plural, =1 {hakemus} other {hakemusta}} valittu',
@@ -224,7 +225,8 @@ const fi = {
       archive_selected: 'Arkistoi valitut',
       remove_old_archived: 'Poista vanhat arkistoidut hakemukset ({count})',
       copy_clipboard_text: 'Kopioi leikepöydälle',
-      sync_nocfo: 'Hae muutokset NoCFO:sta'
+      sync_nocfo: 'Hae muutokset NoCFO:sta',
+      incomes_register: 'Tulorekisteritiedosto'
     }
   },
   AdminEntryExpandedRow: {
@@ -263,6 +265,26 @@ const fi = {
     attachment: 'Liitetiedoston lukeminen epäonnistui',
     request_failed: 'Yhteys NoCFO:hon epäonnistui',
     unexpected: 'Odottamaton virhe'
+  },
+  PaymentCodeModal: {
+    title: 'Maksa pankissa',
+    payee: 'Saaja',
+    iban: 'IBAN',
+    amount: 'Summa',
+    reference: 'Viitenumero',
+    barcode: 'Pankkiviivakoodi',
+    copy: 'Kopioi',
+    reference_note:
+      'Lue viivakoodi pankkisovelluksella tai liitä numerosarja pankkiin virtuaaliviivakoodina. Viivakoodiin ei voi liittää viestiä, joten maksussa käytetään tälle hakemukselle luotua viitenumeroa.',
+    not_available:
+      'Pankkiviivakoodin voi luoda vain suomalaiselle IBAN-tilinumerolle ja nollaa suuremmalle summalle. Maksa yllä olevilla tiedoilla.',
+    close: 'Sulje'
+  },
+  IncomesRegister: {
+    not_configured: 'Tulorekisterivientiä ei ole otettu käyttöön',
+    not_paid: 'Vain maksetun hakemuksen voi ilmoittaa: {title}',
+    no_mileage: 'Hakemuksessa ei ole ilmoitettavia kilometrikorvauksia: {title}',
+    missing_gov_id: 'Hakemuksesta puuttuu henkilötunnus: {title}'
   },
   DeleteOldArchivedModal: {
     title: 'Poista vanhat arkistoidut hakemukset',

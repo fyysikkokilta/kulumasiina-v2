@@ -18,6 +18,7 @@ interface AdminEntryExpandedRowProps {
   onApprove: (ids?: Array<string>) => void
   onDeny: (ids?: Array<string>) => void
   onPay: (ids?: Array<string>) => void
+  onPaymentCode: (id: string) => void
   onReset: (ids?: Array<string>) => void
   onArchive: (ids?: Array<string>) => void
   denyStatus?: HookActionStatus
@@ -36,6 +37,7 @@ export function AdminEntryExpandedRow({
   onApprove,
   onDeny,
   onPay,
+  onPaymentCode,
   onReset,
   onArchive,
   denyStatus = 'idle',
@@ -282,6 +284,11 @@ export function AdminEntryExpandedRow({
               actionStatus={sendStatus}
             >
               {t('actions.send_to_nocfo')}
+            </Button>
+          )}
+          {record.status === 'approved' && (
+            <Button variant="secondary" onClick={() => onPaymentCode(record.id)}>
+              {t('actions.payment_code')}
             </Button>
           )}
           {record.status === 'approved' && !inNocfo && (

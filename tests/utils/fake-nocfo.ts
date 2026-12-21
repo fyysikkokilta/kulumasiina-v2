@@ -54,11 +54,16 @@ const voucherSchema = z.object({
   })
 })
 const filesPatchSchema = z.object({ attachment_ids: z.array(z.number()) })
-const actSchema = z.enum(['pay', 'unpay', 'delete'])
+const actSchema = z.enum(['pay', 'unpay', 'delete', 'suggest'])
 
 type Contact = z.infer<typeof contactSchema> & { id: number }
 type StoredFile = { id: number; name: string; type: string }
-type Voucher = z.infer<typeof voucherSchema> & { id: number; payment_date: string | null }
+type Voucher = z.infer<typeof voucherSchema> & {
+  id: number
+  payment_date: string | null
+  // The date of a payment NoCFO suggests linking, as after the bank payment arrives
+  suggested_date: string | null
+}
 
 const reply = (status: number, body: JsonBody): Reply => ({ status, body })
 const notFound = reply(404, { detail: 'Not found' })
@@ -114,7 +119,7 @@ function createState() {
     if (voucher.attachment_ids.some((id) => !files.some((file) => file.id === id))) {
       return reply(400, { attachment_ids: ['Unknown file'] })
     }
-    const created = { ...voucher, id: newId(), payment_date: null }
+    const created = { ...voucher, id: newId(), payment_date: null, suggested_date: null }
     vouchers = [...vouchers, created]
     return reply(201, detail(created))
   }
@@ -126,14 +131,33 @@ function createState() {
       return notFound
     }
     const action = actSchema.parse(url.searchParams.get('do'))
-    const paymentDate = action === 'pay' ? url.searchParams.get('date') : null
+    const date = url.searchParams.get('date')
+    const acted = (voucher: Voucher) =>
+      action === 'suggest'
+        ? { ...voucher, suggested_date: date }
+        : { ...voucher, payment_date: action === 'pay' ? date : null }
     vouchers =
       action === 'delete'
         ? vouchers.filter((voucher) => voucher.id !== id)
-        : vouchers.map((voucher) =>
-            voucher.id === id ? { ...voucher, payment_date: paymentDate } : voucher
-          )
+        : vouchers.map((voucher) => (voucher.id === id ? acted(voucher) : voucher))
     return reply(200, null)
+  }
+
+  function relationRoute(method: string, id: number, suggestions: boolean): Reply {
+    const voucher = vouchers.find((candidate) => candidate.id === id)
+    if (!voucher) {
+      return notFound
+    }
+    if (suggestions && method === 'GET') {
+      const suggestion = { related_document: 0, role: 'ACCRUAL', type: 'ACCRUAL_PAIR', score: 1 }
+      return reply(200, voucher.suggested_date === null ? [] : [suggestion])
+    }
+    if (!suggestions && method === 'POST' && voucher.suggested_date !== null) {
+      const linked = { ...voucher, payment_date: voucher.suggested_date, suggested_date: null }
+      vouchers = vouchers.map((candidate) => (candidate.id === id ? linked : candidate))
+      return reply(201, { id: newId() })
+    }
+    return notFound
   }
 
   function control(method: string, path: string, url: URL): Reply {
@@ -239,6 +263,10 @@ function createState() {
   function businessRoute(method: string, resource: string, url: URL, body: JsonBody): Reply {
     if (failing) {
       return reply(500, { detail: 'The fake was told to fail' })
+    }
+    const relation = /^document\/(\d+)\/relation\/(suggestions\/)?$/.exec(resource)
+    if (relation) {
+      return relationRoute(method, Number(relation[1]), relation[2] !== undefined)
     }
     const one = /^(document|files)\/(\d+)\/$/.exec(resource)
     if (one?.[1] === 'document') {

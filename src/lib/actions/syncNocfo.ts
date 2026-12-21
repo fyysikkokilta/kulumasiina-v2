@@ -1,5 +1,6 @@
 'use server'
 
+import { updateTag } from 'next/cache'
 import { z } from 'zod'
 
 import { nocfoEnabled } from '@/lib/nocfo'
@@ -22,6 +23,21 @@ export const syncNocfoAction = actionClient
     })
     return { success: true }
   })
+
+/**
+ * The sync that runs when the admin page opens. The table is only refreshed when an
+ * entry changed, so an admin who has started working is not interrupted.
+ */
+export const syncNocfoOnOpenAction = actionClient.use(isAuthorizedMiddleware).action(async () => {
+  if (!nocfoEnabled()) {
+    return { changed: 0 }
+  }
+  const changed = await syncFromNocfo()
+  if (changed > 0) {
+    updateTag('admin-entries')
+  }
+  return { changed }
+})
 
 /** Sends approved entries to NoCFO again, after a failed send */
 export const sendToNocfoAction = actionClient

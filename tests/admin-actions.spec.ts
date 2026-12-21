@@ -202,6 +202,26 @@ test.describe('admin actions', () => {
     expect((await entryRow(testEntryIds.submitted)).paidDate).toBeNull()
   })
 
+  test('a bank payment nocfo matches to the voucher is linked when the page opens', async ({
+    page
+  }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+    await actInFakeNocfo(NOCFO, voucherId, 'suggest', { date: '2025-02-03' })
+    await gotoAdmin(page)
+    await expect(statusTag(row, 'PAID')).toBeVisible()
+    expect((await entryRow(testEntryIds.submitted)).paidDate).toEqual(new Date('2025-02-03'))
+  })
+
+  test('an approved entry shows a bank barcode for paying it', async ({ page }) => {
+    const { row } = await approveSubmitted(page)
+    await ensureRowExpanded(row)
+    await page.getByRole('button', { name: 'Bank barcode' }).click()
+    const modal = page.getByRole('dialog')
+    await expect(modal.getByRole('img', { name: 'Bank barcode' })).toBeVisible()
+    // Version 4, the IBAN without FI, 10.00 €, a made-up reference, no due date
+    await expect(modal.getByText(/^4211234560000078500001000000\d{20}000000$/)).toBeVisible()
+  })
+
   test('the webhook syncs, and only with the right password', async ({ page }) => {
     const { row, voucherId } = await approveSubmitted(page)
     await actInFakeNocfo(NOCFO, voucherId, 'pay', { date: '2025-02-01' })
@@ -341,6 +361,29 @@ test.describe('admin actions', () => {
     await modal.getByRole('button', { name: 'Mark as Paid' }).click()
     await expect(statusTag(approvedRow, 'PAID')).toBeVisible()
     expect(await fetchFakeNocfoRequests(NOCFO)).toHaveLength(0)
+  })
+
+  test('the incomes register file reports the mileage of a selected paid entry', async ({
+    page
+  }) => {
+    await db.insert(mileage).values({ ...trip, rate: 0.5, entryId: testEntryIds.paid })
+    await db.update(entry).set({ govId: '010101A123N' }).where(eq(entry.id, testEntryIds.paid))
+    await gotoAdmin(page)
+    // The table data is cached; a sync refreshes it after the direct database change
+    await syncFromNocfo(page)
+    await expect(rowById(page, testEntryIds.paid)).toContainText('80.00')
+    await selectRow(rowById(page, testEntryIds.paid))
+    const downloading = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Incomes Register file' }).click()
+    const file = await downloading
+    expect(file.suggestedFilename()).toMatch(/^tulorekisteri-\d{4}-\d{2}-\d{2}\.xml$/)
+    const stream = await file.createReadStream()
+    const xml = Buffer.concat(await stream.toArray()).toString('utf8')
+    expect(xml).toContain(`<ReportId>${testEntryIds.paid}</ReportId>`)
+    expect(xml).toContain('<Code>010101A123N</Code>')
+    // 100 km at the 0.50 €/km saved on the mileage
+    expect(xml).toContain('<Amount>50.00</Amount>')
+    expect(xml).toContain('<Kilometers>100</Kilometers>')
   })
 
   test('can reset a denied entry', async ({ page }) => {

@@ -220,6 +220,30 @@ export async function getVoucher(voucherId: number): Promise<NocfoVoucher | null
   }
 }
 
+const suggestionsSchema = z.array(
+  z.object({ related_document: z.number(), role: z.string(), type: z.string(), score: z.number() })
+)
+
+/**
+ * Links the payment NoCFO suggests for the voucher, when it is sure and the only one:
+ * same contact, same amount, close in date. Returns whether a link was made.
+ */
+export async function linkSuggestedPayment(voucherId: number): Promise<boolean> {
+  // ponytail: two equal claims of one person can swap payments; both end up paid
+  // once both payments exist. Match on the reference number if that ever matters.
+  const suggestions = await get(`document/${voucherId}/relation/suggestions/`, suggestionsSchema)
+  const [only] = suggestions
+  if (suggestions.length !== 1 || only.score < 1 || only.type !== 'ACCRUAL_PAIR') {
+    return false
+  }
+  await post(`document/${voucherId}/relation/`, {
+    related_document: only.related_document,
+    role: only.role,
+    type: only.type
+  })
+  return true
+}
+
 /** Replaces the files of a voucher. NoCFO allows this on a paid voucher too. */
 export async function setVoucherFiles(
   voucherId: number,

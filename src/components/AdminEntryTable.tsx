@@ -5,7 +5,7 @@ import { flexRender, useTable } from '@tanstack/react-table'
 import { ChevronDown } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import { Fragment, useCallback, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AdminEntryExpandedRow } from '@/components/AdminEntryExpandedRow'
 import { adminEntryTableFeatures } from '@/components/adminEntryTableFeatures'
@@ -19,6 +19,7 @@ import { DeleteOldArchivedModal } from '@/components/DeleteOldArchivedModal'
 import { ItemForm } from '@/components/ItemForm'
 import { MileageForm } from '@/components/MileageForm'
 import { PayModal } from '@/components/PayModal'
+import { PaymentCodeModal } from '@/components/PaymentCodeModal'
 import { PreviewModal } from '@/components/PreviewModal'
 import { useSettings } from '@/components/SettingsProvider'
 import { Button } from '@/components/ui/Button'
@@ -26,8 +27,9 @@ import { Tag } from '@/components/ui/Tag'
 import type { AdminEntries } from '@/data/getAdminEntries'
 import { archiveEntriesAction } from '@/lib/actions/archiveEntries'
 import { denyEntriesAction } from '@/lib/actions/denyEntries'
+import { incomesRegisterReportAction } from '@/lib/actions/incomesRegisterReport'
 import { resetEntriesAction } from '@/lib/actions/resetEntries'
-import { sendToNocfoAction, syncNocfoAction } from '@/lib/actions/syncNocfo'
+import { sendToNocfoAction, syncNocfoAction, syncNocfoOnOpenAction } from '@/lib/actions/syncNocfo'
 import { updateItemAction } from '@/lib/actions/updateItem'
 import { updateMileageAction } from '@/lib/actions/updateMileage'
 import type { FormItemWithAttachments, FormMileage, ItemWithAttachments, Mileage } from '@/db/types'
@@ -48,16 +50,25 @@ const DEFAULT_COLUMN_FILTERS: Array<{ id: string; value: unknown }> = [
   { id: 'archived', value: ['active'] }
 ]
 
+function download(filename: string, xml: string) {
+  const url = URL.createObjectURL(new Blob([xml], { type: 'application/xml' }))
+  const link = Object.assign(document.createElement('a'), { href: url, download: filename })
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
 const DEFAULT_SORTING = [{ id: 'submissionDate', desc: true }]
 
 export function AdminEntryTable({
   entries,
   oldArchivedCutoff,
-  nocfoEnabled
+  nocfoEnabled,
+  incomesRegisterEnabled
 }: {
   entries: AdminEntries
   oldArchivedCutoff: string
   nocfoEnabled: boolean
+  incomesRegisterEnabled: boolean
 }) {
   const t = useTranslations('AdminEntryTable')
   const locale = useLocale()
@@ -76,6 +87,7 @@ export function AdminEntryTable({
   const [modalEntryIds, setModalEntryIds] = useState<Array<string>>([])
   const [editState, setEditState] = useState<ItemWithAttachments | Mileage | null>(null)
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
+  const [paymentCodeId, setPaymentCodeId] = useState<string | null>(null)
 
   // The message of the last failed action, such as a change NoCFO refused
   const [actionError, setActionError] = useState<string | null>(null)
@@ -94,10 +106,29 @@ export function AdminEntryTable({
     onSuccess: onDone,
     onError
   })
+  // Paid comes from NoCFO, so it is fetched when the page opens, not only from the button
+  const { execute: syncOnOpen } = useAction(syncNocfoOnOpenAction)
+  const syncedOnOpen = useRef(false)
+  useEffect(() => {
+    if (nocfoEnabled && !syncedOnOpen.current) {
+      syncedOnOpen.current = true
+      syncOnOpen()
+    }
+  }, [nocfoEnabled, syncOnOpen])
   const { execute: sendToNocfo, status: sendStatus } = useAction(sendToNocfoAction, {
     onSuccess: onDone,
     onError
   })
+  const { execute: incomesRegisterReport, status: incomesRegisterStatus } = useAction(
+    incomesRegisterReportAction,
+    {
+      onSuccess: ({ data }) => {
+        data.files.forEach((file) => download(file.filename, file.xml))
+        onDone()
+      },
+      onError
+    }
+  )
   const { execute: archiveEntries, status: archiveStatus } = useAction(archiveEntriesAction, {
     onSuccess: () => setSelectedRowKeys([]),
     onError: () => {}
@@ -352,6 +383,11 @@ export function AdminEntryTable({
 
       <PreviewModal previewState={previewState} closePreview={closePreview} />
 
+      <PaymentCodeModal
+        entry={tableData.find((e) => e.id === paymentCodeId) ?? null}
+        onClose={() => setPaymentCodeId(null)}
+      />
+
       <div className="space-y-4">
         <div className="flex min-h-12 items-center justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-4">
@@ -433,6 +469,18 @@ export function AdminEntryTable({
                 {t('bulk_actions.copy_clipboard_text')}
               </Button>
             )}
+            {incomesRegisterEnabled &&
+              allSelectedPaid &&
+              selectedEntries.every((e) => e.mileages.length > 0) && (
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => incomesRegisterReport({ ids: getTargetIds(), locale })}
+                  actionStatus={incomesRegisterStatus}
+                >
+                  {t('bulk_actions.incomes_register')}
+                </Button>
+              )}
             {nocfoEnabled && (
               <Button
                 variant="secondary"
@@ -520,6 +568,7 @@ export function AdminEntryTable({
                               onApprove={handleApprove}
                               onDeny={handleDeny}
                               onPay={handlePay}
+                              onPaymentCode={setPaymentCodeId}
                               onReset={handleReset}
                               onArchive={handleArchive}
                               denyStatus={denyStatus}

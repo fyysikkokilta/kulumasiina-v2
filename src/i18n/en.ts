@@ -210,7 +210,8 @@ const en = {
       pay: 'Pay',
       reset: 'Reset',
       archive: 'Archive',
-      send_to_nocfo: 'Send to NoCFO'
+      send_to_nocfo: 'Send to NoCFO',
+      payment_code: 'Bank barcode'
     },
     selection: {
       entries_selected: '{entries, plural, =1 {entry} other {entries}} selected',
@@ -225,7 +226,8 @@ const en = {
       archive_selected: 'Archive Selected',
       remove_old_archived: 'Remove Old Archived Entries ({count})',
       copy_clipboard_text: 'Copy to clipboard',
-      sync_nocfo: 'Sync from NoCFO'
+      sync_nocfo: 'Sync from NoCFO',
+      incomes_register: 'Incomes Register file'
     }
   },
   AdminEntryExpandedRow: {
@@ -264,6 +266,26 @@ const en = {
     attachment: 'An attachment file could not be read',
     request_failed: 'NoCFO request failed',
     unexpected: 'Unexpected error'
+  },
+  PaymentCodeModal: {
+    title: 'Pay in the bank',
+    payee: 'Payee',
+    iban: 'IBAN',
+    amount: 'Amount',
+    reference: 'Reference',
+    barcode: 'Bank barcode',
+    copy: 'Copy',
+    reference_note:
+      'Read the barcode with the bank app or paste the digits into the bank as a virtual barcode. A barcode cannot carry a message, so the payment uses a reference number made up for this entry.',
+    not_available:
+      'A bank barcode is only available for a Finnish IBAN and a sum above zero. Pay with the details above.',
+    close: 'Close'
+  },
+  IncomesRegister: {
+    not_configured: 'The Incomes Register export is not configured',
+    not_paid: 'Only a paid entry can be reported: {title}',
+    no_mileage: 'The entry has no mileage to report: {title}',
+    missing_gov_id: 'The entry has no personal identity code: {title}'
   },
   DeleteOldArchivedModal: {
     title: 'Remove old archived entries',

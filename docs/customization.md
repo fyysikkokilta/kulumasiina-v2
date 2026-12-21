@@ -6,18 +6,22 @@ Ways to adapt Kulumasiina to your organization with minimal code changes.
 
 See `.env.example` for the full list. Key customization options:
 
-| Variable                                      | Description                                            |
-| --------------------------------------------- | ------------------------------------------------------ |
-| `BASE_URL`                                    | Public URL of the app (used for redirects and links)   |
-| `ADMIN_EMAILS`                                | Comma-separated emails that can access the admin panel |
-| `NOCFO_API_URL`                               | NoCFO API base URL                                     |
-| `NOCFO_API_TOKEN`                             | NoCFO API token                                        |
-| `NOCFO_BUSINESS_SLUG`                         | Business slug in NoCFO API paths                       |
-| `NOCFO_WEBHOOK_USERNAME`                      | Basic auth username of the NoCFO webhook               |
-| `NOCFO_WEBHOOK_PASSWORD`                      | Basic auth password of the NoCFO webhook               |
-| `NEXT_PUBLIC_PRIVACY_POLICY_URL`              | Link shown for privacy policy                          |
-| `NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE`      | Rate per km for mileage claims                         |
-| `NEXT_PUBLIC_ARCHIVED_ENTRIES_AGE_LIMIT_DAYS` | Days after which archived entries can be deleted       |
+| Variable                                      | Description                                             |
+| --------------------------------------------- | ------------------------------------------------------- |
+| `BASE_URL`                                    | Public URL of the app (used for redirects and links)    |
+| `ADMIN_EMAILS`                                | Comma-separated emails that can access the admin panel  |
+| `NOCFO_API_URL`                               | NoCFO API base URL                                      |
+| `NOCFO_API_TOKEN`                             | NoCFO API token                                         |
+| `NOCFO_BUSINESS_SLUG`                         | Business slug in NoCFO API paths                        |
+| `NOCFO_WEBHOOK_USERNAME`                      | Basic auth username of the NoCFO webhook                |
+| `NOCFO_WEBHOOK_PASSWORD`                      | Basic auth password of the NoCFO webhook                |
+| `NEXT_PUBLIC_PRIVACY_POLICY_URL`              | Link shown for privacy policy                           |
+| `NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE`      | Rate per km for mileage claims                          |
+| `INCOMES_REGISTER_PAYER_ID`                   | Business ID of the payer, for the Incomes Register file |
+| `INCOMES_REGISTER_CONTACT_NAME`               | Contact person in the Incomes Register file             |
+| `INCOMES_REGISTER_CONTACT_PHONE`              | Phone number of that contact person                     |
+| `INCOMES_REGISTER_CONTACT_EMAIL`              | Email of that contact person (optional)                 |
+| `NEXT_PUBLIC_ARCHIVED_ENTRIES_AGE_LIMIT_DAYS` | Days after which archived entries can be deleted        |
 
 These can be set in `.env` or in your deployment environment.
 
@@ -41,7 +45,9 @@ Every approved entry is booked in NoCFO as a purchase on credit: a voucher that 
 - **Deny, archiving and removing old archived entries** stay in Kulumasiina. NoCFO keeps its own voucher.
 - **Mileage** is an ordinary row on its account. NoCFO does not know it is an allowance, so nothing reaches its Incomes Register report: report mileage to the Incomes Register yourself, from the personal identity codes Kulumasiina stores. The codes are not sent to NoCFO: the attached PDF is the downloadable one without the code.
 
-Payment links made in NoCFO arrive when an admin presses **Sync from NoCFO**, or through a webhook.
+Payment links made in NoCFO arrive when an admin opens the admin page or presses **Sync from NoCFO**, or through a webhook. The sync also makes the link itself when NoCFO suggests exactly one sure payment for a voucher (same contact, same amount, close in date), so after paying in the bank nothing more needs doing.
+
+**Bank barcode** on an approved entry shows what to pay: the payee, the sum and a Finnish bank barcode, as an image for the bank app and as digits to paste as a virtual barcode. A barcode cannot carry a message, so it uses a reference number made up from the entry id. It works for Finnish IBANs only.
 
 Set these up on the NoCFO side:
 
@@ -99,3 +105,13 @@ The app uses **Tailwind CSS 4** and **Base UI** components. Global styles and th
 ## Admin Access
 
 Admin access is controlled only by `ADMIN_EMAILS`. Any user who signs in with Google and whose email is in that list gets full admin access. There are no per-user roles; add or remove emails to change who is an admin.
+
+## Incomes Register
+
+Mileage allowances must be reported to the Finnish Incomes Register (tulorekisteri). With `INCOMES_REGISTER_PAYER_ID`, `INCOMES_REGISTER_CONTACT_NAME` and `INCOMES_REGISTER_CONTACT_PHONE` set, selecting paid entries that have mileages shows **Incomes Register file** in the admin table. It downloads an earnings payment report (XML, `WageReportsToIR` schema) to upload in the register's e-service under _Upload service_.
+
+- One file per payment day: a file can hold only one payment date.
+- One report per entry: the payee's personal identity code, the sum of the entry's mileages and the kilometres.
+- The report reference is the entry id, so the register refuses the same entry a second time.
+- The income type is always `311`, the tax-exempt kilometre allowance, with the kilometres.
+- Items and receipts are not reported: reimbursed costs are not income.

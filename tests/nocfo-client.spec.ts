@@ -133,6 +133,14 @@ test(
   }
 )
 
+test('linkSuggestedPayment links the one payment nocfo is sure of', { tag: '@node' }, async () => {
+  const id = await createVoucher()
+  expect(await client.linkSuggestedPayment(id)).toBe(false)
+  await actInFakeNocfo(fake, id, 'suggest', { date: '2026-10-09' })
+  expect(await client.linkSuggestedPayment(id)).toBe(true)
+  expect(await client.getVoucher(id)).toMatchObject({ paid: true, paidDate: '2026-10-09' })
+})
+
 test('a failed request throws a NocfoError with the status', { tag: '@node' }, async () => {
   await fetch(`${fake}/__fail?on=true`, { method: 'POST' })
   await expect(client.payablesAccountId()).rejects.toMatchObject({
