@@ -15,6 +15,3 @@ permissions:
     skills: true
   drizzle-kit:
     skills: true
-skills:
-  dirs:
-    - .claude/skills
