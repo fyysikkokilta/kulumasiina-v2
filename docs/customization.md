@@ -43,7 +43,7 @@ Every approved entry is booked in NoCFO as a purchase on credit: a voucher that 
 - **Reset** deletes the voucher and its file. An entry whose voucher is paid cannot be reset or edited: unlink the payment in NoCFO first.
 - **Editing an item, a mileage or an account** of an approved entry replaces its voucher. If that fails, the opened entry shows "Not in NoCFO" with the reason and offers **Send to NoCFO**.
 - **Deny, archiving and removing old archived entries** stay in Kulumasiina. NoCFO keeps its own voucher.
-- **Mileage** is an ordinary row on its account. NoCFO does not know it is an allowance, so nothing reaches its Incomes Register report: report mileage to the Incomes Register yourself, from the personal identity codes Kulumasiina stores. The codes are not sent to NoCFO: the attached PDF is the downloadable one without the code.
+- **Mileage** is an ordinary row on its account. NoCFO does not know it is an allowance, so nothing reaches its Incomes Register report: report mileage to the Incomes Register yourself (see [Incomes Register](#incomes-register)). The attached PDF is the downloadable one, so for a mileage claim it shows the payee's personal identity code.
 
 Payment links made in NoCFO arrive when an admin opens the admin page or presses **Sync from NoCFO**, or through a webhook. The sync also makes the link itself when NoCFO suggests exactly one sure payment for a voucher (same contact, same amount, close in date), so after paying in the bank nothing more needs doing.
 

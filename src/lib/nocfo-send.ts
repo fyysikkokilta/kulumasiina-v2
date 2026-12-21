@@ -64,8 +64,8 @@ export class NoPayablesAccountError extends Error {
 }
 
 /**
- * The PDF an admin downloads (the claim, its approval and every receipt), but without
- * the personal identity code: that is not handed to NoCFO.
+ * The PDF an admin downloads: the claim, its approval and every receipt. A mileage
+ * claim carries the payee's personal identity code, as the downloaded PDF does.
  */
 async function voucherPdf(e: EntryWithItemsAndMileages, currentRate: number) {
   const { filename, data } = await generateCombinedPDF(
@@ -73,7 +73,7 @@ async function voucherPdf(e: EntryWithItemsAndMileages, currentRate: number) {
     e.status,
     e.name,
     e.iban,
-    null,
+    e.govId,
     e.submissionDate,
     e.title,
     await generatePartsFromEntry(e, currentRate),
