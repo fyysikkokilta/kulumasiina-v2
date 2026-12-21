@@ -20,12 +20,14 @@ import { ItemForm } from '@/components/ItemForm'
 import { MileageForm } from '@/components/MileageForm'
 import { PayModal } from '@/components/PayModal'
 import { PreviewModal } from '@/components/PreviewModal'
+import { useSettings } from '@/components/SettingsProvider'
 import { Button } from '@/components/ui/Button'
 import { Tag } from '@/components/ui/Tag'
 import type { AdminEntries } from '@/data/getAdminEntries'
 import { archiveEntriesAction } from '@/lib/actions/archiveEntries'
 import { denyEntriesAction } from '@/lib/actions/denyEntries'
 import { resetEntriesAction } from '@/lib/actions/resetEntries'
+import { sendToNocfoAction, syncNocfoAction } from '@/lib/actions/syncNocfo'
 import { updateItemAction } from '@/lib/actions/updateItem'
 import { updateMileageAction } from '@/lib/actions/updateMileage'
 import type { FormItemWithAttachments, FormMileage, ItemWithAttachments, Mileage } from '@/db/types'
@@ -50,13 +52,16 @@ const DEFAULT_SORTING = [{ id: 'submissionDate', desc: true }]
 
 export function AdminEntryTable({
   entries,
-  oldArchivedCutoff
+  oldArchivedCutoff,
+  nocfoEnabled
 }: {
   entries: AdminEntries
   oldArchivedCutoff: string
+  nocfoEnabled: boolean
 }) {
   const t = useTranslations('AdminEntryTable')
   const locale = useLocale()
+  const { accounts, mileageRate } = useSettings()
 
   const [columnFilters, setColumnFilters] =
     useState<Array<{ id: string; value: unknown }>>(DEFAULT_COLUMN_FILTERS)
@@ -72,25 +77,50 @@ export function AdminEntryTable({
   const [editState, setEditState] = useState<ItemWithAttachments | Mileage | null>(null)
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
 
+  // The message of the last failed action, such as a change NoCFO refused
+  const [actionError, setActionError] = useState<string | null>(null)
+  const onError = ({ error }: { error: { serverError?: string } }) =>
+    setActionError(error.serverError ?? null)
+  const onDone = () => {
+    setActionError(null)
+    setSelectedRowKeys([])
+  }
+
   const { execute: denyEntries, status: denyStatus } = useAction(denyEntriesAction, {
-    onSuccess: () => setSelectedRowKeys([]),
-    onError: () => {}
+    onSuccess: onDone,
+    onError
+  })
+  const { execute: syncNocfo, status: syncStatus } = useAction(syncNocfoAction, {
+    onSuccess: onDone,
+    onError
+  })
+  const { execute: sendToNocfo, status: sendStatus } = useAction(sendToNocfoAction, {
+    onSuccess: onDone,
+    onError
   })
   const { execute: archiveEntries, status: archiveStatus } = useAction(archiveEntriesAction, {
     onSuccess: () => setSelectedRowKeys([]),
     onError: () => {}
   })
   const { execute: resetEntries, status: resetStatus } = useAction(resetEntriesAction, {
-    onSuccess: () => setSelectedRowKeys([]),
-    onError: () => {}
+    onSuccess: onDone,
+    onError
   })
+  const closeEdit = () => {
+    setActionError(null)
+    setEditState(null)
+  }
+  const failEdit: typeof onError = (args) => {
+    onError(args)
+    setEditState(null)
+  }
   const { execute: updateItem, status: updateItemStatus } = useAction(updateItemAction, {
-    onSuccess: () => setEditState(null),
-    onError: () => {}
+    onSuccess: closeEdit,
+    onError: failEdit
   })
   const { execute: updateMileage, status: updateMileageStatus } = useAction(updateMileageAction, {
-    onSuccess: () => setEditState(null),
-    onError: () => {}
+    onSuccess: closeEdit,
+    onError: failEdit
   })
 
   const tableData = useMemo(
@@ -98,9 +128,9 @@ export function AdminEntryTable({
       entries.map((entry) => ({
         ...entry,
         key: entry.id,
-        total: calculateFormEntriesTotal(entry.items, entry.mileages)
+        total: calculateFormEntriesTotal(entry.items, entry.mileages, mileageRate)
       })),
-    [entries]
+    [entries, mileageRate]
   )
   const toBeDeleted = useMemo(
     () => entries.filter((e) => isOldArchived(e, oldArchivedCutoff)).length,
@@ -123,6 +153,7 @@ export function AdminEntryTable({
     }
     updateItem({
       id: editState.id,
+      locale,
       ...itemData
     })
   }
@@ -132,6 +163,7 @@ export function AdminEntryTable({
     }
     updateMileage({
       id: editState.id,
+      locale,
       ...mileageData
     })
   }
@@ -146,11 +178,11 @@ export function AdminEntryTable({
     setPayModalVisible(true)
   }
   const handleArchive = (ids?: Array<string>) => archiveEntries({ ids: getTargetIds(ids) })
-  const handleReset = (ids?: Array<string>) => resetEntries({ ids: getTargetIds(ids) })
+  const handleReset = (ids?: Array<string>) => resetEntries({ ids: getTargetIds(ids), locale })
   const handleCopyClipboardText = () => {
     const lines = tableData
       .filter((e) => selectedRowKeys.includes(e.id))
-      .map((entry) => formatEntryForClipboard(entry))
+      .map((entry) => formatEntryForClipboard(entry, accounts))
     void navigator.clipboard.writeText(lines.join('\n'))
   }
 
@@ -262,6 +294,8 @@ export function AdminEntryTable({
   const allSelectedDenied = selectedStatus === 'denied'
   const noneArchived = selectedEntries.every((e) => !e.archived)
   const allSelectedSameStatus = selectedStatuses.length === 1
+  // An entry with a NoCFO voucher turns paid when its payment is linked there
+  const nonePaidInNocfo = !nocfoEnabled || selectedEntries.every((e) => e.nocfoVoucherId === null)
 
   const pageRows = table.getRowModel().rows
   const totalRows = table.getSortedRowModel().rows.length
@@ -364,7 +398,7 @@ export function AdminEntryTable({
                 {t('bulk_actions.deny_selected')}
               </Button>
             )}
-            {allSelectedApproved && noneArchived && (
+            {allSelectedApproved && noneArchived && nonePaidInNocfo && (
               <Button
                 variant="secondary"
                 onClick={() => handlePay()}
@@ -399,6 +433,16 @@ export function AdminEntryTable({
                 {t('bulk_actions.copy_clipboard_text')}
               </Button>
             )}
+            {nocfoEnabled && (
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => syncNocfo({ locale })}
+                actionStatus={syncStatus}
+              >
+                {t('bulk_actions.sync_nocfo')}
+              </Button>
+            )}
             {toBeDeleted > 0 && (
               <Button
                 variant="danger"
@@ -412,6 +456,15 @@ export function AdminEntryTable({
             )}
           </div>
         </div>
+
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {actionError}
+          </div>
+        )}
 
         <div
           className="overflow-x-auto rounded bg-white p-1.5 shadow"
@@ -472,6 +525,10 @@ export function AdminEntryTable({
                               denyStatus={denyStatus}
                               archiveStatus={archiveStatus}
                               resetStatus={resetStatus}
+                              nocfoEnabled={nocfoEnabled}
+                              onSendToNocfo={(ids) => sendToNocfo({ ids, locale })}
+                              sendStatus={sendStatus}
+                              onActionError={setActionError}
                               setEditState={setEditState}
                               setPreviewState={setPreviewState}
                             />

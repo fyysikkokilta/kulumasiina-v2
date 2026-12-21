@@ -1,4 +1,10 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+import { eq } from 'drizzle-orm'
+
+import { db } from '@/db'
+import { entry, item, mileage } from '@/db/schema'
 
 import { loginAdmin } from './utils/admin-login'
 import {
@@ -11,12 +17,65 @@ import {
   selectRow,
   statusTag
 } from './utils/admin-table'
+import {
+  actInFakeNocfo,
+  fetchFakeNocfoRequests,
+  fetchFakeNocfoState,
+  fetchFakeNocfoVouchers
+} from './utils/fake-nocfo'
 import { seedTestData } from './utils/seed'
-import { testEntryIds } from './utils/test-data'
+import { testEntryIds, testItemIds } from './utils/test-data'
+
+const NOCFO = 'http://localhost:55433'
+
+const trip = {
+  description: 'Trip',
+  date: new Date('2025-01-02T10:00:00.000Z'),
+  route: 'Otaniemi - Tampere',
+  distance: 100,
+  plateNo: 'ABC-123',
+  account: '4300'
+}
+
+const callWebhook = (password: string) =>
+  fetch('http://localhost:3000/api/nocfo/webhook', {
+    method: 'POST',
+    headers: { Authorization: `Basic ${btoa(`kulumasiina:${password}`)}` }
+  })
+
+const entryRow = async (id: string) => {
+  const [row] = await db.select().from(entry).where(eq(entry.id, id))
+  return row
+}
+
+const fillApproval = async (page: Page) => {
+  await ensureRowExpanded(rowById(page, testEntryIds.submitted))
+  await page.getByRole('button', { name: 'Approve' }).first().click()
+  const modal = page.getByRole('dialog')
+  await modal.getByLabel('Approval Date').fill('2025-01-15')
+  await modal.getByLabel('Approval Note').fill('Playwright approval')
+  await modal.getByRole('button', { name: 'Approve' }).click()
+  return modal
+}
+
+/** Approves the seeded submitted entry, which books it in the fake NoCFO as a voucher */
+const approveSubmitted = async (page: Page) => {
+  await expect(await fillApproval(page)).toBeHidden()
+  const row = rowById(page, testEntryIds.submitted)
+  await expect(statusTag(row, 'APPROVED')).toBeVisible()
+  const { nocfoVoucherId } = await entryRow(testEntryIds.submitted)
+  if (nocfoVoucherId === null) {
+    throw new Error('The entry got no NoCFO voucher')
+  }
+  return { row, voucherId: nocfoVoucherId }
+}
+
+const syncFromNocfo = (page: Page) => page.getByRole('button', { name: 'Sync from NoCFO' }).click()
 
 test.describe('admin actions', () => {
   test.beforeEach(async ({ page }) => {
     await seedTestData()
+    await fetch(`${NOCFO}/__reset`, { method: 'POST' })
     await loginAdmin(page)
     await gotoAdmin(page)
   })
@@ -57,6 +116,209 @@ test.describe('admin actions', () => {
 
     await ensureRowExpanded(approvedRow)
     await expect(statusTag(approvedRow, 'PAID')).toBeVisible()
+  })
+
+  test('approve books the entry in nocfo as a voucher owed to the claimant', async ({ page }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+
+    expect(await fetchFakeNocfoVouchers(NOCFO)).toMatchObject([
+      {
+        id: voucherId,
+        date: '2025-01-15',
+        description: `Submitted entry · Test Submitted · FI2112345600000785 · Kulumasiina ${testEntryIds.submitted}`,
+        contact_name: 'Test Submitted',
+        file_names: [expect.stringMatching(/\.pdf$/)],
+        total: 1000,
+        rows: [{ account: '4205', description: 'Submitted item', amount: 1000 }],
+        payment_date: null
+      }
+    ])
+    // The entry turns paid when its payment is linked in NoCFO, not from here
+    await ensureRowExpanded(row)
+    await expect(page.getByRole('button', { name: 'Pay' })).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Send to NoCFO' })).toBeHidden()
+  })
+
+  test('a mileage is booked to its own account at its rate', async ({ page }) => {
+    await db.insert(mileage).values({ ...trip, rate: 0.3, entryId: testEntryIds.submitted })
+    await approveSubmitted(page)
+    expect(await fetchFakeNocfoVouchers(NOCFO)).toMatchObject([
+      {
+        total: 4000,
+        rows: [
+          { account: '4205', amount: 1000 },
+          {
+            account: '4300',
+            description: 'Kilometrikorvaus: Trip, Otaniemi - Tampere, 100 km, ABC-123',
+            amount: 3000
+          }
+        ]
+      }
+    ])
+  })
+
+  test('an entry with a row without an account is not approved', async ({ page }) => {
+    await db.update(item).set({ account: null }).where(eq(item.id, testItemIds.submitted))
+    const modal = await fillApproval(page)
+    await expect(modal.getByRole('alert')).toContainText('Choose a bookkeeping account')
+    expect((await entryRow(testEntryIds.submitted)).status).toBe('submitted')
+    expect(await fetchFakeNocfoVouchers(NOCFO)).toHaveLength(0)
+  })
+
+  test('an entry with an account nocfo does not have is not approved', async ({ page }) => {
+    await db.update(item).set({ account: '9999' }).where(eq(item.id, testItemIds.submitted))
+    const modal = await fillApproval(page)
+    await expect(modal.getByRole('alert')).toContainText('NoCFO has no account 9999')
+    expect((await entryRow(testEntryIds.submitted)).status).toBe('submitted')
+  })
+
+  test('an entry is not approved when nocfo fails', async ({ page }) => {
+    await fetch(`${NOCFO}/__fail?on=true`, { method: 'POST' })
+    const modal = await fillApproval(page)
+    await expect(modal.getByRole('alert')).toContainText('NoCFO request failed')
+    expect((await entryRow(testEntryIds.submitted)).status).toBe('submitted')
+    await fetch(`${NOCFO}/__fail?on=false`, { method: 'POST' })
+    expect(await fetchFakeNocfoVouchers(NOCFO)).toHaveLength(0)
+  })
+
+  test('a payment linked in nocfo arrives with a sync, and so does its undoing', async ({
+    page
+  }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+    await actInFakeNocfo(NOCFO, voucherId, 'pay', { date: '2025-02-01' })
+    await syncFromNocfo(page)
+    await expect(statusTag(row, 'PAID')).toBeVisible()
+    expect((await entryRow(testEntryIds.submitted)).paidDate).not.toBeNull()
+
+    await actInFakeNocfo(NOCFO, voucherId, 'unpay')
+    await syncFromNocfo(page)
+    await expect(statusTag(row, 'APPROVED')).toBeVisible()
+    expect((await entryRow(testEntryIds.submitted)).paidDate).toBeNull()
+  })
+
+  test('the webhook syncs, and only with the right password', async ({ page }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+    await actInFakeNocfo(NOCFO, voucherId, 'pay', { date: '2025-02-01' })
+    expect((await callWebhook('wrong')).status).toBe(401)
+    expect((await entryRow(testEntryIds.submitted)).status).toBe('approved')
+    expect((await callWebhook('test-webhook-password')).status).toBe(204)
+    await gotoAdmin(page)
+    await expect(statusTag(row, 'PAID')).toBeVisible()
+  })
+
+  test('reset removes the voucher and its file from nocfo', async ({ page }) => {
+    const { row } = await approveSubmitted(page)
+    await ensureRowExpanded(row)
+    await page.getByRole('button', { name: 'Reset' }).first().click()
+    await expect(statusTag(row, 'SUBMITTED')).toBeVisible()
+    expect(await fetchFakeNocfoState(NOCFO)).toMatchObject({ vouchers: [], files: [] })
+    expect((await entryRow(testEntryIds.submitted)).nocfoVoucherId).toBeNull()
+  })
+
+  test('an entry whose voucher is paid in nocfo cannot be reset', async ({ page }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+    await actInFakeNocfo(NOCFO, voucherId, 'pay', { date: '2025-02-01' })
+    await syncFromNocfo(page)
+    await expect(statusTag(row, 'PAID')).toBeVisible()
+    await ensureRowExpanded(row)
+    await page.getByRole('button', { name: 'Reset' }).first().click()
+    await expect(page.getByText('The voucher is paid in NoCFO')).toBeVisible()
+    await expect(statusTag(row, 'PAID')).toBeVisible()
+    expect(await fetchFakeNocfoVouchers(NOCFO)).toHaveLength(1)
+  })
+
+  test('a voucher deleted in nocfo is flagged and can be sent again', async ({ page }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+    await actInFakeNocfo(NOCFO, voucherId, 'delete')
+    await syncFromNocfo(page)
+    await expect(statusTag(row, 'Not in NoCFO')).toBeVisible()
+
+    await ensureRowExpanded(row)
+    await page.getByRole('button', { name: 'Send to NoCFO' }).click()
+    await expect(statusTag(row, 'Not in NoCFO')).toBeHidden()
+    expect(await fetchFakeNocfoVouchers(NOCFO)).toMatchObject([{ total: 1000 }])
+  })
+
+  test('sending again replaces a voucher the entry lost track of', async ({ page }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+    // As after a create whose answer was lost: NoCFO has the voucher, the entry does not
+    await db
+      .update(entry)
+      .set({ nocfoVoucherId: null, nocfoSyncError: 'An earlier send failed' })
+      .where(eq(entry.id, testEntryIds.submitted))
+    await gotoAdmin(page)
+    await ensureRowExpanded(row)
+    await page.getByRole('button', { name: 'Send to NoCFO' }).click()
+    await expect(statusTag(row, 'Not in NoCFO')).toBeHidden()
+
+    const state = await fetchFakeNocfoState(NOCFO)
+    expect(state.vouchers).toHaveLength(1)
+    expect(state.vouchers[0].id).not.toBe(voucherId)
+    expect(state.files).toHaveLength(1)
+    // The same person is one contact, however many vouchers they get
+    expect(state.contacts).toHaveLength(1)
+  })
+
+  test('editing an item of an approved entry replaces its voucher', async ({ page }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+    await ensureRowExpanded(row)
+    await page.getByRole('button', { name: 'Edit' }).first().click()
+    const modal = page.getByRole('dialog')
+    await modal.getByLabel('Amount').fill('12.50')
+    await modal.getByRole('button', { name: 'OK' }).click()
+    await expect(modal).toBeHidden()
+
+    await expect.poll(() => fetchFakeNocfoVouchers(NOCFO)).toMatchObject([{ total: 1250 }])
+    const vouchers = await fetchFakeNocfoVouchers(NOCFO)
+    expect(vouchers).toHaveLength(1)
+    expect(vouchers[0].id).not.toBe(voucherId)
+  })
+
+  test('editing a mileage of an approved entry replaces its voucher', async ({ page }) => {
+    await db.insert(mileage).values({ ...trip, rate: 0.25, entryId: testEntryIds.submitted })
+    const { row } = await approveSubmitted(page)
+    await ensureRowExpanded(row)
+    // The item comes first, the mileage second
+    await page.getByRole('button', { name: 'Edit' }).nth(1).click()
+    const modal = page.getByRole('dialog')
+    await modal.getByLabel('Distance').fill('200')
+    await modal.getByRole('button', { name: 'OK' }).click()
+    await expect(modal).toBeHidden()
+
+    await expect
+      .poll(() => fetchFakeNocfoVouchers(NOCFO))
+      .toMatchObject([{ total: 6000, rows: [{ amount: 1000 }, { amount: 5000 }] }])
+  })
+
+  test('the account list comes from nocfo, and choosing one rebooks the voucher', async ({
+    page
+  }) => {
+    const { row } = await approveSubmitted(page)
+    await ensureRowExpanded(row)
+    await page.getByRole('combobox').first().click()
+    // Expense and accrual accounts of the fake; its bank and payables accounts are left out
+    await expect(page.getByRole('option')).toHaveText([
+      '2951 Muut siirtovelat',
+      '4205 Kiltahuone',
+      '4300 Matkakulut'
+    ])
+    await page.getByRole('option', { name: '4300 Matkakulut' }).click()
+
+    await expect
+      .poll(async () => (await fetchFakeNocfoVouchers(NOCFO))[0]?.rows[0].account)
+      .toBe('4300')
+    expect(await fetchFakeNocfoVouchers(NOCFO)).toHaveLength(1)
+  })
+
+  test('paying an entry without a voucher does not call nocfo', async ({ page }) => {
+    const approvedRow = rowById(page, testEntryIds.approved)
+    await ensureRowExpanded(approvedRow)
+    await page.getByRole('button', { name: 'Pay' }).first().click()
+    const modal = page.getByRole('dialog')
+    await modal.getByLabel('Payment Date').fill('2025-01-15')
+    await modal.getByRole('button', { name: 'Mark as Paid' }).click()
+    await expect(statusTag(approvedRow, 'PAID')).toBeVisible()
+    expect(await fetchFakeNocfoRequests(NOCFO)).toHaveLength(0)
   })
 
   test('can reset a denied entry', async ({ page }) => {
