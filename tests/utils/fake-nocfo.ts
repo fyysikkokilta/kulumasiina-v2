@@ -44,7 +44,8 @@ const voucherSchema = z.object({
         z.object({
           account_id: z.number(),
           description: z.string(),
-          amount: z.number().int().positive(),
+          // Euros, as real NoCFO reads it
+          amount: z.number().positive().multipleOf(0.01),
           vat_code: z.number(),
           vat_rate: z.number()
         })
@@ -65,8 +66,9 @@ const paged = (results: Array<JsonBody>): Reply => reply(200, { results, next: n
 const isZodError = (error: unknown) =>
   typeof error === 'object' && error !== null && 'name' in error && error.name === 'ZodError'
 
+const toCents = (euros: number) => Math.round(euros * 100)
 const owed = (voucher: Voucher) =>
-  voucher.blueprint.debet_entries.reduce((sum, row) => sum + row.amount, 0)
+  voucher.blueprint.debet_entries.reduce((sum, row) => sum + toCents(row.amount), 0)
 
 // A voucher as NoCFO returns it: a linked payment shows as a relation and as totals
 const detail = (voucher: Voucher) => ({
@@ -164,7 +166,7 @@ function createState() {
           rows: voucher.blueprint.debet_entries.map((row) => ({
             account: ACCOUNTS.find((account) => account.id === row.account_id)?.number ?? '',
             description: row.description,
-            amount: row.amount
+            amount: toCents(row.amount)
           })),
           total: owed(voucher)
         })),

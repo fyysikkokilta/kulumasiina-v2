@@ -20,6 +20,7 @@ const PAGE_SIZE = 200
 // VAT code 3 is "tax-free": a reimbursement is booked at the gross amount of the receipts
 const VAT_CODE_TAX_FREE = 3
 const CAR_RATE = 'CAR'
+const CENTS_IN_EURO = 100
 
 // Responses are parsed against a schema: NoCFO is an external API and its data is not trusted
 const idSchema = z.object({ id: z.number() })
@@ -188,7 +189,8 @@ export async function createVoucher(voucher: NewNocfoVoucher): Promise<number> {
       debet_entries: voucher.rows.map((row) => ({
         account_id: row.accountId,
         description: row.description,
-        amount: row.amountCents,
+        // In euros: NoCFO's API docs say cents, but its books and web app read this as euros
+        amount: row.amountCents / CENTS_IN_EURO,
         vat_code: VAT_CODE_TAX_FREE,
         vat_rate: 0
       }))
