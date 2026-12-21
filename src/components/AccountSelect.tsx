@@ -4,7 +4,7 @@ import { Select } from '@base-ui/react/select'
 import { AlertCircle, ChevronDown, Loader2 } from 'lucide-react'
 import type { HookActionStatus } from 'next-safe-action/hooks'
 
-import { bookkeepingAccounts } from '@/utils/bookkeeping-accounts'
+import { useSettings } from '@/components/SettingsProvider'
 import { inputClass } from '@/utils/form-styles'
 
 export const accountSelectTriggerClass =
@@ -41,6 +41,7 @@ export function AccountSelect({
   triggerClassName = defaultTriggerClass,
   size = 'md'
 }: AccountSelectProps) {
+  const { accounts: bookkeepingAccounts } = useSettings()
   const isControlled = value !== undefined
   const itemClass =
     size === 'sm'

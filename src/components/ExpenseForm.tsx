@@ -11,6 +11,7 @@ import type { ReactNode } from 'react'
 import { useRef, useState } from 'react'
 import { z } from 'zod'
 
+import { useSettings } from '@/components/SettingsProvider'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Required } from '@/components/ui/Required'
@@ -39,6 +40,7 @@ const NEW_MILEAGE_ID = 'new-mileage'
 
 export function ExpenseForm() {
   const t = useTranslations('ExpenseForm')
+  const { mileageRate } = useSettings()
 
   const [status, setStatus] = useState<'idle' | 'success' | 'failure'>('idle')
   const [entries, setEntries] = useState<Array<FormEntry>>([])
@@ -84,7 +86,8 @@ export function ExpenseForm() {
 
   const total = calculateFormEntriesTotal(
     entries.filter(isEntryItem).map((e) => e),
-    entries.filter(isEntryMileage).map((e) => e)
+    entries.filter(isEntryMileage).map((e) => e),
+    mileageRate
   )
   const editingEntry = editingId ? (entries.find((entry) => entry.id === editingId) ?? null) : null
 
@@ -298,7 +301,7 @@ export function ExpenseForm() {
                   onRemove={() => setEntries((prev) => prev.filter((e) => e.id !== entry.id))}
                   key={entry.id}
                   mileage={entry}
-                  mileageRate={env.NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE}
+                  mileageRate={mileageRate}
                 />
               )
             )}

@@ -166,7 +166,8 @@ test('submitting an expense and a mileage creates two entries', async ({ page })
     { filename: 'receipt.pdf', value: 12.5 }
   ])
   expect(mileageEntry).toMatchObject({ status: 'submitted', govId: '020202A0202', items: [] })
-  expect(mileageEntry?.mileages).toMatchObject([{ description: 'Trip', distance: 1 }])
+  // The rate is the fake NoCFO's car rate, saved with the mileage
+  expect(mileageEntry?.mileages).toMatchObject([{ description: 'Trip', distance: 1, rate: 0.25 }])
   expect(expenseEntry?.submissionDate).toEqual(mileageEntry?.submissionDate)
 })
 

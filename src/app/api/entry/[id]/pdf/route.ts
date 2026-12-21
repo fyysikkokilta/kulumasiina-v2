@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
+import { getSettings } from '@/data/getSettings'
 import { db } from '@/db'
 import {
   attachmentStorageErrorPayload,
@@ -61,7 +62,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext<'/api/
     }
 
     // Generate parts from entry data
-    const parts = await generatePartsFromEntry(entry)
+    const parts = await generatePartsFromEntry(entry, (await getSettings()).mileageRate)
 
     // Generate PDF
     const { filename, data } = await generateCombinedPDF(

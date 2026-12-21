@@ -6,6 +6,8 @@ import { NextIntlClientProvider } from 'next-intl'
 import { getTranslations } from 'next-intl/server'
 
 import { Header } from '@/components/Header'
+import { SettingsProvider } from '@/components/SettingsProvider'
+import { getSettings } from '@/data/getSettings'
 import { routing } from '@/i18n/routing'
 
 export const generateStaticParams = async () => {
@@ -22,6 +24,7 @@ export async function generateMetadata() {
 
 export default async function LocaleLayout({ children }: LayoutProps<'/[locale]'>) {
   const curLocale = await locale()
+  const settings = await getSettings()
 
   return (
     <html lang={curLocale}>
@@ -31,7 +34,7 @@ export default async function LocaleLayout({ children }: LayoutProps<'/[locale]'
             <div className="mx-auto w-full max-w-6xl">
               <Header />
               <Separator className="my-4" />
-              <div>{children}</div>
+              <SettingsProvider settings={settings}>{children}</SettingsProvider>
             </div>
           </div>
         </NextIntlClientProvider>

@@ -7,7 +7,7 @@ import React from 'react'
 import sharp from 'sharp'
 
 import type { EntryWithItemsAndMileages } from '@/db/types'
-import { env } from '@/lib/env'
+import { rateOf } from '@/utils/entry-total-utils'
 import { getFile } from '@/lib/storage'
 import { isPdf } from '@/utils/validation'
 
@@ -353,11 +353,7 @@ const ExpensePDF = ({
                   <Text style={styles.tableCellText}>{part.description}</Text>
                 </View>
                 <View style={styles.tableCol3}>
-                  <Text style={styles.tableCellText}>
-                    {govId
-                      ? `${env.NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE} €/km`
-                      : part.attachmentNums || '-'}
-                  </Text>
+                  <Text style={styles.tableCellText}>{part.attachmentNums || '-'}</Text>
                 </View>
                 <View style={styles.tableCol4}>
                   <Text style={styles.tableCellText}>{`${part.price.toFixed(2)} €`}</Text>
@@ -539,7 +535,11 @@ export function formatCurrency(amount: number) {
   return amount.toFixed(2).replace('.', ',')
 }
 
-export async function generatePartsFromEntry(entry: EntryWithItemsAndMileages) {
+/** `currentRate` prices a mileage saved before rates were stored */
+export async function generatePartsFromEntry(
+  entry: EntryWithItemsAndMileages,
+  currentRate: number
+) {
   const parts: Array<PartData> = []
 
   // Add items
@@ -609,13 +609,14 @@ export async function generatePartsFromEntry(entry: EntryWithItemsAndMileages) {
 
   // Add mileages
   for (const mileage of entry.mileages) {
-    const mileageRate = env.NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE // Use environment variable
+    const mileageRate = rateOf(mileage, currentRate)
     parts.push({
       date: new Date(mileage.date),
       description: `Kilometrikorvaus: ${mileage.description}\nReitti: ${mileage.route}\nMatkan pituus: ${mileage.distance} km\nRekisterinumero: ${mileage.plateNo}`,
       price: mileage.distance * mileageRate,
       attachments: [],
-      attachmentNums: ''
+      // A mileage has no receipts: the column shows its rate instead
+      attachmentNums: `${mileageRate} €/km`
     })
   }
 

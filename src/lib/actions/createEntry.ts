@@ -6,6 +6,7 @@ import { z } from 'zod'
 
 import { validateFinnishSSN } from '@/utils/validation'
 
+import { getSettings } from '@/data/getSettings'
 import { db } from '@/db'
 import { attachment, entry, item, mileage } from '@/db/schema'
 import { actionClient } from './safeActionClient'
@@ -72,6 +73,8 @@ export const createEntryAction = actionClient
   .inputSchema(EntryCreateSchema)
   .action(async ({ parsedInput }) => {
     const now = new Date()
+    // Saved on each mileage, so a later change of the rate leaves this claim as it was
+    const { mileageRate } = await getSettings()
     const hasItems = parsedInput.items.length > 0
     const hasMileages = parsedInput.mileages.length > 0
 
@@ -139,6 +142,7 @@ export const createEntryAction = actionClient
             route: mileageData.route,
             distance: mileageData.distance,
             plateNo: mileageData.plateNo,
+            rate: mileageRate,
             account: mileageData.account
           }))
         )
@@ -204,6 +208,7 @@ export const createEntryAction = actionClient
             route: mileageData.route,
             distance: mileageData.distance,
             plateNo: mileageData.plateNo,
+            rate: mileageRate,
             account: mileageData.account
           }))
         )
