@@ -29,6 +29,16 @@ export const env = createEnv({
     // Without a password the webhook route answers 404
     NOCFO_WEBHOOK_PASSWORD: z.string().optional(),
 
+    // Incomes Register (tulorekisteri) export of mileage allowances. Off without the
+    // payer's business ID and a contact person.
+    INCOMES_REGISTER_PAYER_ID: z
+      .string()
+      .regex(/^\d{7}-\d$/)
+      .optional(),
+    INCOMES_REGISTER_CONTACT_NAME: z.string().max(200).optional(),
+    INCOMES_REGISTER_CONTACT_PHONE: z.string().max(40).optional(),
+    INCOMES_REGISTER_CONTACT_EMAIL: z.email().max(70).default('rahastonhoitaja@fyysikkokilta.fi'),
+
     // JWT Configuration
     JWT_SECRET: z.string(),
     JWT_EXPIRY_MINUTES: z

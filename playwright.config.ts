@@ -12,7 +12,10 @@ const testEnv = {
   GOOGLE_CLIENT_SECRET: 'test-google-client-secret',
   GOOGLE_REDIRECT_URI: 'http://localhost:3000/api/auth/google/callback',
   BASE_URL: 'http://localhost:3000',
-  FILE_CLEANUP_SECRET: 'test-cleanup-secret'
+  FILE_CLEANUP_SECRET: 'test-cleanup-secret',
+  INCOMES_REGISTER_PAYER_ID: '1234567-8',
+  INCOMES_REGISTER_CONTACT_NAME: 'Test Treasurer',
+  INCOMES_REGISTER_CONTACT_PHONE: '+358401234567'
 }
 for (const [key, value] of Object.entries(testEnv)) {
   process.env[key] ??= value
