@@ -1,7 +1,6 @@
 import type { EntryWithItemsAndMileages } from '@/db/types'
 import { env } from '@/lib/env'
-import { toCents } from '@/lib/nocfo-vouchers'
-import { rateOf } from '@/utils/entry-total-utils'
+import { rateOf, toCents } from '@/utils/entry-total-utils'
 
 // An earnings payment report file for the upload service of the Finnish Incomes Register
 // (tulorekisteri). Structure from the register's WageReportsToIR schema; the code values

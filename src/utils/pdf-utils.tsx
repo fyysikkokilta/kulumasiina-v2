@@ -18,7 +18,7 @@ import sharp from 'sharp'
 
 import type { EntryWithItemsAndMileages } from '@/db/types'
 import { code128Bars, referenceNumber, virtualBarcode } from '@/utils/bank-barcode'
-import { rateOf } from '@/utils/entry-total-utils'
+import { rateOf, toCents } from '@/utils/entry-total-utils'
 import { getFile } from '@/lib/storage'
 import { isPdf } from '@/utils/validation'
 
@@ -613,7 +613,7 @@ export function formatCurrency(amount: number) {
   return amount.toFixed(2).replace('.', ',')
 }
 
-/** `currentRate` prices a mileage saved before rates were stored */
+/** `currentRate` prices a mileage without a saved rate */
 export async function generatePartsFromEntry(
   entry: EntryWithItemsAndMileages,
   currentRate: number
@@ -691,7 +691,8 @@ export async function generatePartsFromEntry(
     parts.push({
       date: new Date(mileage.date),
       description: `Kilometrikorvaus: ${mileage.description}\nReitti: ${mileage.route}\nMatkan pituus: ${mileage.distance} km\nRekisterinumero: ${mileage.plateNo}`,
-      price: mileage.distance * mileageRate,
+      // To cents like the voucher, so that the total and the barcode match it
+      price: toCents(mileage.distance * mileageRate) / 100,
       attachments: [],
       // A mileage has no receipts: the column shows its rate instead
       attachmentNums: `${mileageRate} €/km`

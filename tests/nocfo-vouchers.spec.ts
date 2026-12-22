@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import type { EntryWithItemsAndMileages } from '@/db/types'
 import { voucherDescription, voucherRows } from '@/lib/nocfo-vouchers'
+import { calculateFormEntriesTotal } from '@/utils/entry-total-utils'
 
 const date = new Date('2026-10-01T00:00:00Z')
 const entryId = 'aaaaaaaa-0000-0000-0000-000000000001'
@@ -72,6 +73,15 @@ test('voucherRows makes a row per item and mileage with its account', { tag: '@n
       amountCents: 3015
     }
   ])
+})
+
+test('the total to pay is the sum of the voucher rows, to the cent', { tag: '@node' }, () => {
+  // 10.5 km at 0.25 €/km is 2.625 €: two of them are 5.25 € unless each is rounded first
+  const trip = { ...entry.mileages[0], distance: 10.5, rate: 0.25 }
+  const trips = { ...entry, items: [], mileages: [trip, { ...trip, id: 'm2' }] }
+  const booked = voucherRows(trips, 0.25).reduce((sum, row) => sum + row.amountCents, 0)
+  expect(booked).toBe(526)
+  expect(calculateFormEntriesTotal([], trips.mileages, 0.25)).toBe(5.26)
 })
 
 test('a mileage without a saved rate uses the current one', { tag: '@node' }, () => {

@@ -1,5 +1,5 @@
 import type { EntryWithItemsAndMileages } from '@/db/types'
-import { rateOf } from '@/utils/entry-total-utils'
+import { rateOf, toCents } from '@/utils/entry-total-utils'
 
 // NoCFO's maxLength of a voucher description
 const MAX_DESCRIPTION_LENGTH = 256
@@ -8,10 +8,6 @@ const HIGH_SURROGATE_START = 0xd8_00
 const HIGH_SURROGATE_END = 0xdb_ff
 
 export type VoucherRow = { account: string | null; description: string; amountCents: number }
-
-export function toCents(euros: number): number {
-  return Math.round(euros * 100)
-}
 
 // Cut at a code unit boundary without leaving half of a surrogate pair
 function truncate(s: string, length: number): string {
@@ -30,7 +26,7 @@ export const isoDate = (date: Date) => helsinkiDate.format(date)
 
 /**
  * One row per item and per mileage, in cents. Items whose receipts sum to zero are
- * left out. `currentRate` prices a mileage saved before rates were stored.
+ * left out. `currentRate` prices a mileage without a saved rate.
  */
 export function voucherRows(
   entry: EntryWithItemsAndMileages,
