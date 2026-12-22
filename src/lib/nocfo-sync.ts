@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 
 import { db } from '@/db'
+import { entryRows } from '@/db/entry-rows'
 import { entry } from '@/db/schema'
 import type { EntryWithItemsAndMileages } from '@/db/types'
 import { getVoucher, linkSuggestedPayment } from '@/lib/nocfo'
@@ -84,7 +85,7 @@ export async function syncFromNocfo(): Promise<number> {
   const stopAt = Date.now() + SYNC_LIMIT_MS
   const entries = await db.query.entry.findMany({
     where: { nocfoVoucherId: { isNotNull: true }, archived: false },
-    with: { items: { with: { attachments: true } }, mileages: true }
+    with: entryRows
   })
   // The ones waiting for their payment come first
   const waiting = entries.filter((e) => e.status === 'approved')

@@ -7,6 +7,7 @@ import { z } from 'zod'
 
 import { getSettings } from '@/data/getSettings'
 import { db } from '@/db'
+import { entryRows } from '@/db/entry-rows'
 import { entry } from '@/db/schema'
 import { incomesRegisterPayer, kmAllowanceReport, wageReportsXml } from '@/lib/incomes-register'
 import type { KmAllowanceReport } from '@/lib/incomes-register'
@@ -30,7 +31,7 @@ export const incomesRegisterReportAction = actionClient
     }
     const entries = await db.query.entry.findMany({
       where: { id: { in: parsedInput.ids } },
-      with: { items: { with: { attachments: true } }, mileages: true }
+      with: entryRows
     })
     const { mileageRate } = await getSettings()
     const byDay = new Map<string, Array<KmAllowanceReport>>()

@@ -2,6 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 
 import { getSettings } from '@/data/getSettings'
 import { db } from '@/db'
+import { entryRows } from '@/db/entry-rows'
 import { entry, mileage } from '@/db/schema'
 import type { EntryWithItemsAndMileages } from '@/db/types'
 import {
@@ -253,7 +254,7 @@ function describe(error: unknown): string {
 export async function pushEntry(entryId: string): Promise<string | null> {
   const e = await db.query.entry.findFirst({
     where: { id: entryId },
-    with: { items: { with: { attachments: true } }, mileages: true }
+    with: entryRows
   })
   if (!e || e.status !== 'approved') {
     return null

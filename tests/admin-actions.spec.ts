@@ -469,6 +469,31 @@ test.describe('admin actions', () => {
     expect(await fetchFakeNocfoVouchers(NOCFO)).toHaveLength(1)
   })
 
+  test('choosing an account leaves the rows in their order', async ({ page }) => {
+    await db.insert(mileage).values(
+      ['First trip', 'Second trip', 'Third trip'].map((description, index) => ({
+        ...trip,
+        description,
+        date: new Date(Date.UTC(2025, 0, index + 1)),
+        account: null,
+        entryId: testEntryIds.submittedSecond
+      }))
+    )
+    await gotoAdmin(page)
+    // The table data is cached; a sync refreshes it after the direct database change
+    await syncFromNocfo(page)
+    await ensureRowExpanded(rowById(page, testEntryIds.submittedSecond))
+    const trips = page.getByText(/^Description: \w+ trip$/)
+    const inOrder = ['First', 'Second', 'Third'].map((name) => `Description: ${name} trip`)
+    await expect(trips).toHaveText(inOrder)
+    // The item's account comes first, then those of the trips
+    const firstTrip = page.getByRole('combobox').nth(1)
+    await firstTrip.click()
+    await page.getByRole('option', { name: '4300 Matkakulut' }).click()
+    await expect(firstTrip).toContainText('4300')
+    await expect(trips).toHaveText(inOrder)
+  })
+
   test('paying an entry without a voucher does not call nocfo', async ({ page }) => {
     const approvedRow = rowById(page, testEntryIds.approved)
     await ensureRowExpanded(approvedRow)

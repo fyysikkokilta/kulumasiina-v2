@@ -4,6 +4,7 @@ import { updateTag } from 'next/cache'
 import { z } from 'zod'
 
 import { db } from '@/db'
+import { entryRows } from '@/db/entry-rows'
 import { entry } from '@/db/schema'
 import type { EntryWithItemsAndMileages } from '@/db/types'
 import { routing } from '@/i18n/routing'
@@ -146,7 +147,7 @@ export async function forEachEntry(
         // Read once the lock is held, so the step sees what the one before it did
         const e = await db.query.entry.findFirst({
           where: { id },
-          with: { items: { with: { attachments: true } }, mileages: true }
+          with: entryRows
         })
         if (e) {
           await step(e, nocfoEnabled() ? e.nocfoVoucherId : null, t)

@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { getSettings } from '@/data/getSettings'
 import { db } from '@/db'
+import { entryRows } from '@/db/entry-rows'
 import {
   attachmentStorageErrorPayload,
   entryNotFoundErrorPayload,
@@ -41,14 +42,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext<'/api/
       where: {
         id: entryId
       },
-      with: {
-        items: {
-          with: {
-            attachments: true
-          }
-        },
-        mileages: true
-      }
+      with: entryRows
     })
 
     if (!entry) {
