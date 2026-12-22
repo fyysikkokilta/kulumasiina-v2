@@ -31,17 +31,17 @@ The integration is on when `NOCFO_API_TOKEN` and `NOCFO_BUSINESS_SLUG` are set. 
 
 With it on, NoCFO is where the settings live:
 
-- **Mileage rate** is NoCFO's car rate for today (the business's own rate if it has one, else the tax-free one). It is saved on each mileage when the claim is submitted, so a later change of the rate does not change old claims. Mileages from before this was stored use the current rate.
+- **Mileage rate** is NoCFO's car rate for today (the business's own rate if it has one, else the tax-free one). It is saved on each mileage when the claim is submitted, so a later change of the rate does not change old claims. Mileages from before this was stored have no rate and would use the current one: fill in `mileage.rate` in the database before turning NoCFO on. A claim submitted while NoCFO cannot be reached gets NoCFO's rate when it is approved.
 - **Bookkeeping accounts** are the expense and accrued liability accounts shown in NoCFO.
 
-Both are cached for an hour. If NoCFO cannot be reached, the env rate and the built-in account list are used instead.
+Both are cached for an hour. If NoCFO cannot be reached or does not answer in 5 seconds, the env rate and the built-in account list are shown instead, and NoCFO is asked again after a minute.
 
 Every approved entry is booked in NoCFO as a purchase on credit: a voucher that debits each row's account and credits accounts payable.
 
 - **Approve** creates the voucher. Every item and mileage needs an account that exists in NoCFO; otherwise, or if NoCFO refuses, the entry is not approved and the dialog shows why.
 - **Paid** comes from NoCFO: the entry turns paid when a payment is linked to the voucher there and covers it, and back to approved if the link is removed. NoCFO suggests the link when the bank payment arrives. The paid date is the date of that payment, and the PDF on the voucher is replaced with one that shows it. Entries without a voucher are still marked paid by hand.
 - **Reset** deletes the voucher and its file. An entry whose voucher is paid cannot be reset or edited: unlink the payment in NoCFO first.
-- **Editing an item, a mileage or an account** of an approved entry replaces its voucher. If that fails, the opened entry shows "Not in NoCFO" with the reason and offers **Send to NoCFO**.
+- **Editing an item, a mileage or an account** of an approved entry replaces its voucher. The edit is refused if NoCFO cannot be reached or the voucher is already paid there. If only the replacing fails, the opened entry shows "Not in NoCFO" with the reason and offers **Send to NoCFO**.
 - **Deny, archiving and removing old archived entries** stay in Kulumasiina. NoCFO keeps its own voucher.
 - **Mileage** is an ordinary row on its account. NoCFO does not know it is an allowance, so nothing reaches its Incomes Register report: report mileage to the Incomes Register yourself (see [Incomes Register](#incomes-register)). The attached PDF is the downloadable one, so for a mileage claim it shows the payee's personal identity code.
 

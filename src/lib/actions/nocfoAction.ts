@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { getTranslations } from 'next-intl/server'
 import { updateTag } from 'next/cache'
 import { z } from 'zod'
@@ -7,12 +7,14 @@ import { db } from '@/db'
 import { entry } from '@/db/schema'
 import type { EntryWithItemsAndMileages } from '@/db/types'
 import { routing } from '@/i18n/routing'
-import { nocfoEnabled, NocfoError } from '@/lib/nocfo'
+import { getVoucher, nocfoEnabled, NocfoError } from '@/lib/nocfo'
 import {
   MissingAccountError,
   NoPayablesAccountError,
   NothingToPayError,
+  UnconfirmedVoucherError,
   UnknownAccountError,
+  UnknownRateError,
   VoucherPaidError
 } from '@/lib/nocfo-send'
 import { AttachmentStorageError } from '@/utils/pdf-utils'
@@ -41,7 +43,11 @@ function message(error: unknown, t: Translate): string {
   if (error instanceof AttachmentStorageError) {
     return t('attachment')
   }
-  if (error instanceof NocfoError) {
+  if (
+    error instanceof NocfoError ||
+    error instanceof UnconfirmedVoucherError ||
+    error instanceof UnknownRateError
+  ) {
     return t('request_failed')
   }
   return t('unexpected')
@@ -93,18 +99,34 @@ export async function changeEntry(
   }
 }
 
-/** Refuses an edit of an archived entry, and of one whose paid voucher is settled in the books */
-export function requireEditable(
+/**
+ * Refuses an edit of an archived entry, and of one whose paid voucher is settled in the
+ * books. NoCFO is asked, because the payment may not have been synced yet.
+ */
+export async function requireEditable(
   e: EntryWithItemsAndMileages,
   voucherId: number | null,
   t: Translate
-) {
+): Promise<void> {
   if (e.archived) {
     throw new ActionError(t('status_changed', { title: e.title }))
   }
-  if (voucherId !== null && e.status === 'paid') {
+  if (voucherId !== null && (e.status === 'paid' || (await getVoucher(voucherId))?.paid)) {
     throw new ActionError(t('locked_paid'))
   }
+}
+
+/**
+ * Runs one step at a time per entry, across admins and server processes: a step takes
+ * several NoCFO requests, and two at once could each book a voucher.
+ */
+async function withEntryLock(entryId: string, run: () => Promise<void>): Promise<void> {
+  // ponytail: holds a database connection while NoCFO answers; ten admins acting at the
+  // same moment would use up the pool. Use a lock column if that ever happens.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${entryId}, 0))`)
+    await run()
+  })
 }
 
 /**
@@ -119,12 +141,17 @@ export async function forEachEntry(
   step: (e: EntryWithItemsAndMileages, voucherId: number | null, t: Translate) => Promise<void>
 ): Promise<void> {
   await inNocfo(locale, async (t) => {
-    const entries = await db.query.entry.findMany({
-      where: { id: { in: ids } },
-      with: { items: { with: { attachments: true } }, mileages: true }
-    })
-    for (const e of entries) {
-      await step(e, nocfoEnabled() ? e.nocfoVoucherId : null, t)
+    for (const id of ids) {
+      await withEntryLock(id, async () => {
+        // Read once the lock is held, so the step sees what the one before it did
+        const e = await db.query.entry.findFirst({
+          where: { id },
+          with: { items: { with: { attachments: true } }, mileages: true }
+        })
+        if (e) {
+          await step(e, nocfoEnabled() ? e.nocfoVoucherId : null, t)
+        }
+      })
     }
   })
 }

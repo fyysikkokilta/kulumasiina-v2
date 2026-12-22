@@ -1,8 +1,8 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 
 import { getSettings } from '@/data/getSettings'
 import { db } from '@/db'
-import { entry } from '@/db/schema'
+import { entry, mileage } from '@/db/schema'
 import type { EntryWithItemsAndMileages } from '@/db/types'
 import {
   contactIdFor,
@@ -22,6 +22,7 @@ import { isoDate, voucherDescription, voucherMarker, voucherRows } from '@/lib/n
 import { generateCombinedPDF, generatePartsFromEntry } from '@/utils/pdf-utils'
 
 const MAX_ERROR_LENGTH = 300
+const SERVER_ERROR = 500
 
 /** A voucher with its payment linked is settled in the books: it is no longer replaced or removed */
 export class VoucherPaidError extends Error {
@@ -60,6 +61,25 @@ export class NoPayablesAccountError extends Error {
   constructor() {
     super('The NoCFO business has no accounts payable account')
     this.name = 'NoPayablesAccountError'
+  }
+}
+
+/** A mileage has no saved rate and NoCFO did not give the current one */
+export class UnknownRateError extends Error {
+  constructor() {
+    super('The mileage rate could not be read from NoCFO')
+    this.name = 'UnknownRateError'
+  }
+}
+
+/** The create was sent but not confirmed, and no voucher was found to remove */
+export class UnconfirmedVoucherError extends Error {
+  constructor(cause: unknown) {
+    super(
+      'NoCFO did not confirm the voucher and may have kept it. Approving, sending, denying or resetting the entry removes it.',
+      { cause }
+    )
+    this.name = 'UnconfirmedVoucherError'
   }
 }
 
@@ -139,12 +159,38 @@ export async function removeVoucher(voucherId: number): Promise<void> {
 }
 
 /**
+ * Removes the vouchers that carry the entry's id in their text: one is there when a
+ * create went through but its answer was lost. Returns how many there were.
+ */
+export async function removeLostVouchers(entryId: string): Promise<number> {
+  const voucherIds = await searchVoucherIds(voucherMarker(entryId))
+  for (const voucherId of voucherIds) {
+    await removeVoucher(voucherId)
+  }
+  return voucherIds.length
+}
+
+/** Decides how a failed create ends: NoCFO may have made the voucher without us hearing of it */
+async function afterFailedCreate(entryId: string, error: unknown): Promise<Error> {
+  if (error instanceof NocfoError && error.status < SERVER_ERROR) {
+    return error
+  }
+  const removed = await removeLostVouchers(entryId).catch((cleanupError: unknown) => {
+    console.error('Failed to look for a lost NoCFO voucher', entryId, cleanupError)
+    return 0
+  })
+  return removed > 0 && error instanceof Error ? error : new UnconfirmedVoucherError(error)
+}
+
+/**
  * Books the entry in NoCFO as a purchase on credit and returns the voucher id. Any
- * earlier voucher of the entry is replaced: the stored one, and one found by the
- * entry id in its text, which is there when a create went through but its answer was lost.
+ * earlier voucher of the entry is replaced: the stored one, and a lost one.
  */
 export async function sendVoucher(e: EntryWithItemsAndMileages): Promise<number> {
-  const { mileageRate } = await getSettings()
+  const { mileageRate, rateIsCurrent } = await getSettings()
+  if (!rateIsCurrent && e.mileages.some((m) => m.rate === null)) {
+    throw new UnknownRateError()
+  }
   const rows = voucherRows(e, mileageRate)
   if (rows.length === 0) {
     throw new NothingToPayError()
@@ -156,10 +202,15 @@ export async function sendVoucher(e: EntryWithItemsAndMileages): Promise<number>
   }
   // Built before the old voucher is removed, so a broken attachment leaves that one in place
   const pdf = await voucherPdf(e, mileageRate)
-  const stored = e.nocfoVoucherId === null ? [] : [e.nocfoVoucherId]
-  for (const voucherId of new Set([...stored, ...(await searchVoucherIds(voucherMarker(e.id)))])) {
-    await removeVoucher(voucherId)
+  if (e.nocfoVoucherId !== null) {
+    await removeVoucher(e.nocfoVoucherId)
   }
+  await removeLostVouchers(e.id)
+  // From here on the entry keeps the rate it is booked at
+  await db
+    .update(mileage)
+    .set({ rate: mileageRate })
+    .where(and(eq(mileage.entryId, e.id), isNull(mileage.rate)))
   const contactId = await contactIdFor(e.name)
   const fileId = await uploadFile(pdf)
   try {
@@ -176,10 +227,11 @@ export async function sendVoucher(e: EntryWithItemsAndMileages): Promise<number>
       }))
     })
   } catch (error) {
+    const outcome = await afterFailedCreate(e.id, error)
     await deleteFile(fileId).catch((cleanupError: unknown) => {
       console.error('Failed to delete the uploaded NoCFO file', fileId, cleanupError)
     })
-    throw error
+    throw outcome
   }
 }
 

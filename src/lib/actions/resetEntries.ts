@@ -2,7 +2,8 @@
 
 import { z } from 'zod'
 
-import { removeVoucher } from '@/lib/nocfo-send'
+import { nocfoEnabled } from '@/lib/nocfo'
+import { removeLostVouchers, removeVoucher } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
 import { changeEntry, forEachEntry, localeSchema, requireStatus } from './nocfoAction'
 import { actionClient } from './safeActionClient'
@@ -24,6 +25,10 @@ export const resetEntriesAction = actionClient
       // Only an approved entry has a voucher. A paid one must have its payment unlinked in NoCFO first.
       if (voucherId !== null) {
         await removeVoucher(voucherId)
+      }
+      // After a failed send there may be one the entry does not know of
+      if (nocfoEnabled() && e.nocfoSyncError !== null) {
+        await removeLostVouchers(e.id)
       }
       await changeEntry(
         e,

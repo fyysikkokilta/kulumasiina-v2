@@ -97,6 +97,8 @@ function createState() {
   let requestLog: Array<LoggedRequest> = []
   let nextId = 1
   let failing = false
+  // Books the next voucher but answers with an error, as when the answer is lost
+  let losingAnswer = false
 
   const newId = () => {
     const id = nextId
@@ -121,6 +123,10 @@ function createState() {
     }
     const created = { ...voucher, id: newId(), payment_date: null, suggested_date: null }
     vouchers = [...vouchers, created]
+    if (losingAnswer) {
+      losingAnswer = false
+      return reply(502, { detail: 'The answer was lost' })
+    }
     return reply(201, detail(created))
   }
 
@@ -167,10 +173,15 @@ function createState() {
       files = []
       requestLog = []
       failing = false
+      losingAnswer = false
       return reply(200, null)
     }
     if (method === 'POST' && path === '/__fail') {
       failing = url.searchParams.get('on') === 'true'
+      return reply(200, null)
+    }
+    if (method === 'POST' && path === '/__lose_answer') {
+      losingAnswer = true
       return reply(200, null)
     }
     if (method === 'POST' && path === '/__act') {

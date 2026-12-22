@@ -42,7 +42,7 @@ export const updateMileageAction = actionClient
       .where(eq(mileage.id, id))
 
     await forEachEntry(row ? [row.entryId] : [], parsedInput.locale, async (e, voucherId, t) => {
-      requireEditable(e, voucherId, t)
+      await requireEditable(e, voucherId, t)
       await db
         .update(mileage)
         .set({ description, date, route, distance, plateNo, account })

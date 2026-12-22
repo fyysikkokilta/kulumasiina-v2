@@ -58,7 +58,7 @@ export const updateItemAction = actionClient
       })
 
     await forEachEntry(row ? [row.entryId] : [], parsedInput.locale, async (e, voucherId, t) => {
-      requireEditable(e, voucherId, t)
+      await requireEditable(e, voucherId, t)
       await save()
       if (nocfoEnabled()) {
         await pushEntry(e.id)

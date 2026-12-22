@@ -31,7 +31,7 @@ export const updateBookkeepingAccountAction = actionClient
       : await db.select({ entryId: item.entryId }).from(item).where(eq(item.id, id))
 
     await forEachEntry(row ? [row.entryId] : [], parsedInput.locale, async (e, voucherId, t) => {
-      requireEditable(e, voucherId, t)
+      await requireEditable(e, voucherId, t)
       await (isMileage
         ? db.update(mileage).set({ account }).where(eq(mileage.id, id))
         : db.update(item).set({ account }).where(eq(item.id, id)))

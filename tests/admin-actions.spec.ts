@@ -184,6 +184,73 @@ test.describe('admin actions', () => {
     expect(await fetchFakeNocfoVouchers(NOCFO)).toHaveLength(0)
   })
 
+  test('a voucher whose answer was lost is removed when the approval fails', async ({ page }) => {
+    await fetch(`${NOCFO}/__lose_answer`, { method: 'POST' })
+    const modal = await fillApproval(page)
+    await expect(modal.getByRole('alert')).toContainText('NoCFO request failed')
+    expect((await entryRow(testEntryIds.submitted)).status).toBe('submitted')
+    expect(await fetchFakeNocfoState(NOCFO)).toMatchObject({ vouchers: [], files: [] })
+  })
+
+  test('denying removes a voucher that a failed approval left behind', async ({ page }) => {
+    await approveSubmitted(page)
+    await db
+      .update(entry)
+      .set({ status: 'submitted', nocfoVoucherId: null, nocfoSyncError: 'Not confirmed' })
+      .where(eq(entry.id, testEntryIds.submitted))
+    await gotoAdmin(page)
+    const row = rowById(page, testEntryIds.submitted)
+    // The admin table is cached, so the action is reached from a synced one
+    await syncFromNocfo(page)
+    await ensureRowExpanded(row)
+    await page.getByRole('button', { name: 'Deny' }).first().click()
+    await expect(statusTag(row, 'DENIED')).toBeVisible()
+    expect(await fetchFakeNocfoVouchers(NOCFO)).toHaveLength(0)
+  })
+
+  test('a mileage without a rate keeps the one it is booked at', async ({ page }) => {
+    await db.insert(mileage).values({ ...trip, rate: null, entryId: testEntryIds.submitted })
+    await approveSubmitted(page)
+    const [saved] = await db
+      .select()
+      .from(mileage)
+      .where(eq(mileage.entryId, testEntryIds.submitted))
+    expect(saved.rate).toBe(0.25)
+  })
+
+  test('an entry paid in nocfo but not synced yet cannot be edited', async ({ page }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+    await actInFakeNocfo(NOCFO, voucherId, 'pay', { date: '2025-01-20' })
+    await ensureRowExpanded(row)
+    await page.getByRole('button', { name: 'Edit' }).first().click()
+    const modal = page.getByRole('dialog')
+    await modal.getByLabel('Amount').fill('12.50')
+    await modal.getByRole('button', { name: 'OK' }).click()
+    await expect(page.getByText('paid in NoCFO').first()).toBeVisible()
+    expect(await fetchFakeNocfoVouchers(NOCFO)).toMatchObject([{ id: voucherId, total: 1000 }])
+  })
+
+  test('two admins sending at once book one voucher', async ({ page, context }) => {
+    await approveSubmitted(page)
+    await db
+      .update(entry)
+      .set({ nocfoVoucherId: null, nocfoSyncError: 'An earlier send failed' })
+      .where(eq(entry.id, testEntryIds.submitted))
+    const other = await context.newPage()
+    const buttons = []
+    for (const admin of [page, other]) {
+      await gotoAdmin(admin)
+      await ensureRowExpanded(rowById(admin, testEntryIds.submitted))
+      buttons.push(admin.getByRole('button', { name: 'Send to NoCFO' }))
+    }
+    await Promise.all(buttons.map((button) => button.click()))
+    await expect(buttons[0]).toBeHidden()
+    await expect(buttons[1]).toBeHidden()
+    const vouchers = await fetchFakeNocfoVouchers(NOCFO)
+    expect(vouchers).toHaveLength(1)
+    expect((await entryRow(testEntryIds.submitted)).nocfoVoucherId).toBe(vouchers[0].id)
+  })
+
   test('a payment linked in nocfo arrives with a sync, and so does its undoing', async ({
     page
   }) => {

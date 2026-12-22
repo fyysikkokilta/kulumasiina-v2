@@ -7,7 +7,7 @@ import { db } from '@/db'
 import { entry } from '@/db/schema'
 import type { EntryWithItemsAndMileages } from '@/db/types'
 import { nocfoEnabled } from '@/lib/nocfo'
-import { removeVoucher, sendVoucher } from '@/lib/nocfo-send'
+import { removeVoucher, sendVoucher, UnconfirmedVoucherError } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
 import { changeEntry, forEachEntry, localeSchema } from './nocfoAction'
 import type { Translate } from './nocfoAction'
@@ -23,10 +23,12 @@ const ApproveEntriesSchema = z.object({
 /** Books an entry just approved in NoCFO, as a purchase on credit owed to the claimant */
 async function book(e: EntryWithItemsAndMileages, t: Translate) {
   const nocfoVoucherId = await sendVoucher(e).catch(async (error: unknown) => {
-    // Not booked, so not approved either
+    // Not booked, so not approved either. A voucher NoCFO may have kept stays noted on the entry.
+    const nocfoSyncError =
+      error instanceof UnconfirmedVoucherError ? error.message : e.nocfoSyncError
     await db
       .update(entry)
-      .set({ status: 'submitted', approvalDate: null, approvalNote: null })
+      .set({ status: 'submitted', approvalDate: null, approvalNote: null, nocfoSyncError })
       .where(and(eq(entry.id, e.id), eq(entry.status, 'approved'), isNull(entry.nocfoVoucherId)))
     throw error
   })

@@ -2,8 +2,10 @@
 
 import { z } from 'zod'
 
+import { nocfoEnabled } from '@/lib/nocfo'
+import { removeLostVouchers } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
-import { changeEntry, forEachEntry, localeSchema } from './nocfoAction'
+import { changeEntry, forEachEntry, localeSchema, requireStatus } from './nocfoAction'
 import { actionClient } from './safeActionClient'
 
 const ChangeStatusSchema = z.object({
@@ -17,9 +19,19 @@ export const denyEntriesAction = actionClient
   .action(async ({ parsedInput }) => {
     const now = new Date()
 
-    await forEachEntry(parsedInput.ids, parsedInput.locale, (e, _voucherId, t) =>
-      changeEntry(e, ['submitted'], { status: 'denied', rejectionDate: now }, t)
-    )
+    await forEachEntry(parsedInput.ids, parsedInput.locale, async (e, _voucherId, t) => {
+      requireStatus(e, ['submitted'], t)
+      // An approval that failed midway may have left a voucher behind
+      if (nocfoEnabled() && e.nocfoSyncError !== null) {
+        await removeLostVouchers(e.id)
+      }
+      await changeEntry(
+        e,
+        ['submitted'],
+        { status: 'denied', rejectionDate: now, nocfoSyncError: null },
+        t
+      )
+    })
 
     return { success: true }
   })

@@ -73,8 +73,10 @@ export const createEntryAction = actionClient
   .inputSchema(EntryCreateSchema)
   .action(async ({ parsedInput }) => {
     const now = new Date()
-    // Saved on each mileage, so a later change of the rate leaves this claim as it was
-    const { mileageRate } = await getSettings()
+    // Saved on each mileage, so a later change of the rate leaves this claim as it was. Without
+    // NoCFO's answer the rate is a guess: it is left out here and saved when the claim is booked.
+    const { mileageRate, rateIsCurrent } = await getSettings()
+    const rate = rateIsCurrent ? mileageRate : null
     const hasItems = parsedInput.items.length > 0
     const hasMileages = parsedInput.mileages.length > 0
 
@@ -142,7 +144,7 @@ export const createEntryAction = actionClient
             route: mileageData.route,
             distance: mileageData.distance,
             plateNo: mileageData.plateNo,
-            rate: mileageRate,
+            rate,
             account: mileageData.account
           }))
         )
@@ -208,7 +210,7 @@ export const createEntryAction = actionClient
             route: mileageData.route,
             distance: mileageData.distance,
             plateNo: mileageData.plateNo,
-            rate: mileageRate,
+            rate,
             account: mileageData.account
           }))
         )

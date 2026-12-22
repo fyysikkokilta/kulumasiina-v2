@@ -64,7 +64,7 @@ export function AccountSelect({
       value={isControlled ? value || null : undefined}
       defaultValue={!isControlled ? (defaultValue ?? undefined) : undefined}
       onValueChange={(v) => onChange?.(v ?? '')}
-      disabled={disabled ?? isExecuting}
+      disabled={disabled || isExecuting}
     >
       <Select.Trigger className={triggerClass} aria-invalid={hasErrored || undefined}>
         <Select.Value placeholder={placeholder} className={valuePlaceholderClass} />
