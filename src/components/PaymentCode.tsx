@@ -3,30 +3,24 @@
 import { useTranslations } from 'next-intl'
 
 import { Button } from '@/components/ui/Button'
-import { code128Modules, referenceNumber, virtualBarcode } from '@/utils/bank-barcode'
+import { code128Bars, referenceNumber, virtualBarcode } from '@/utils/bank-barcode'
 
 export type PaymentCodeEntry = { id: string; name: string; iban: string; total: number }
 
-const QUIET_ZONE = 10
 const BAR_HEIGHT = 60
 
-/** The bars of the symbol as x positions and widths, in modules */
-function bars(modules: string) {
-  return [...modules.matchAll(/1+/g)].map((run) => ({ x: run.index, width: run[0].length }))
-}
-
 function Barcode({ code, label }: { code: string; label: string }) {
-  const modules = code128Modules(code)
+  const { width, bars } = code128Bars(code)
   return (
     <svg
       role="img"
       aria-label={label}
-      viewBox={`0 0 ${modules.length + 2 * QUIET_ZONE} ${BAR_HEIGHT}`}
+      viewBox={`0 0 ${width} ${BAR_HEIGHT}`}
       preserveAspectRatio="none"
       className="h-20 w-full bg-white"
     >
-      {bars(modules).map((bar) => (
-        <rect key={bar.x} x={bar.x + QUIET_ZONE} y={0} width={bar.width} height={BAR_HEIGHT} />
+      {bars.map((bar) => (
+        <rect key={bar.x} x={bar.x} y={0} width={bar.width} height={BAR_HEIGHT} />
       ))}
     </svg>
   )

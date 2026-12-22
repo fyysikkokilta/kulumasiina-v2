@@ -67,6 +67,20 @@ export function virtualBarcode(payment: {
   ].join('')
 }
 
+const QUIET_ZONE = 10
+
+/** The bars of the Code 128 symbol for drawing, in modules, with the empty margin a reader needs */
+export function code128Bars(digits: string) {
+  const modules = code128Modules(digits)
+  return {
+    width: modules.length + 2 * QUIET_ZONE,
+    bars: [...modules.matchAll(/1+/g)].map((run) => ({
+      x: run.index + QUIET_ZONE,
+      width: run[0].length
+    }))
+  }
+}
+
 /** The modules of the Code 128 symbol (set C) of an even number of digits: '1' is a bar */
 export function code128Modules(digits: string): string {
   const values = (digits.match(/\d{2}/g) ?? []).map(Number)

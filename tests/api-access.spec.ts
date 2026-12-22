@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 
 import { getAdminCookieHeader } from './utils/admin-login'
 import { seedTestData } from './utils/seed'
@@ -23,6 +24,21 @@ test('entry pdf api works with auth', async ({ request }) => {
   })
   expect(res.status()).toBe(200)
   expect(res.headers()['content-type']).toBe('application/pdf')
+})
+
+test('only the pdf of an approved entry has a bank barcode', async ({ request }) => {
+  const pdfText = async (entryId: string) => {
+    const res = await request.get(`${apiBaseUrl}/api/entry/${entryId}/pdf`, {
+      headers: { Cookie: await getAdminCookieHeader() }
+    })
+    // Ghostscript is needed for the PDF compression already
+    return execFileSync('gs', ['-q', '-sDEVICE=txtwrite', '-o', '-', '-'], {
+      input: await res.body()
+    }).toString()
+  }
+  // Version 4, the IBAN, 20.00 €, a reference and no due date
+  expect(await pdfText(testEntryIds.approved)).toMatch(/42112345600000785000020000{3}\d{20}0{6}/)
+  expect(await pdfText(testEntryIds.paid)).not.toContain('viivakoodi')
 })
 
 test('attachment api requires auth for existing file', async ({ request }) => {

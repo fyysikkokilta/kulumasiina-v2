@@ -1,5 +1,15 @@
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib'
-import { Document, Image, Page, renderToBuffer, StyleSheet, Text, View } from '@react-pdf/renderer'
+import {
+  Document,
+  Image,
+  Page,
+  Rect,
+  renderToBuffer,
+  StyleSheet,
+  Svg,
+  Text,
+  View
+} from '@react-pdf/renderer'
 import { compress } from 'compress-pdf'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -7,6 +17,7 @@ import React from 'react'
 import sharp from 'sharp'
 
 import type { EntryWithItemsAndMileages } from '@/db/types'
+import { code128Bars, referenceNumber, virtualBarcode } from '@/utils/bank-barcode'
 import { rateOf } from '@/utils/entry-total-utils'
 import { getFile } from '@/lib/storage'
 import { isPdf } from '@/utils/validation'
@@ -198,6 +209,20 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#333333'
   },
+  paymentBlock: {
+    marginTop: 30,
+    fontSize: 11,
+    color: '#333333'
+  },
+  paymentTitle: {
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginBottom: 5
+  },
+  paymentDigits: {
+    fontSize: 10,
+    textAlign: 'center'
+  },
   attachmentPage: {
     padding: 40,
     fontFamily: 'Helvetica'
@@ -224,10 +249,57 @@ async function convertToPng(imageData: Buffer) {
   return await sharp(imageData).toFormat('png').toBuffer()
 }
 
+const BARCODE_WIDTH = 495
+const BARCODE_HEIGHT = 50
+
+/** The bank barcode for paying the entry; nothing when the payment does not fit one */
+const PaymentBlock = ({
+  entryId,
+  iban,
+  total
+}: {
+  entryId: string
+  iban: string
+  total: number
+}) => {
+  const reference = referenceNumber(entryId)
+  const code = virtualBarcode({ iban, amountCents: Math.round(total * 100), reference })
+  if (!code) {
+    return null
+  }
+  const { width, bars } = code128Bars(code)
+  return (
+    <View style={styles.paymentBlock} wrap={false}>
+      <Text style={styles.paymentTitle}>{`Maksu pankkiviivakoodilla`}</Text>
+      <Text>{`Viitenumero: ${reference}`}</Text>
+      <Svg
+        width={BARCODE_WIDTH}
+        height={BARCODE_HEIGHT}
+        viewBox={`0 0 ${width} ${BARCODE_HEIGHT}`}
+        preserveAspectRatio="none"
+        style={{ marginVertical: 8 }}
+      >
+        {bars.map((bar) => (
+          <Rect
+            key={bar.x}
+            x={bar.x}
+            y={0}
+            width={bar.width}
+            height={BARCODE_HEIGHT}
+            fill="#000000"
+          />
+        ))}
+      </Svg>
+      <Text style={styles.paymentDigits}>{code}</Text>
+    </View>
+  )
+}
+
 const LOGO_SVG_PATH = path.join(process.cwd(), 'src/assets/fii_2.svg')
 
 // PDF Document Component
 const ExpensePDF = ({
+  entryId,
   status,
   name,
   iban,
@@ -242,6 +314,7 @@ const ExpensePDF = ({
   logoData,
   now
 }: {
+  entryId: string
   status: 'approved' | 'paid' | 'submitted' | 'denied'
   name: string
   iban: string
@@ -371,6 +444,9 @@ const ExpensePDF = ({
               </View>
             </View>
           </View>
+
+          {/* Only while the entry waits for its payment, so that it is not paid twice */}
+          {status === 'approved' && <PaymentBlock entryId={entryId} iban={iban} total={total} />}
         </View>
       </Page>
 
@@ -448,6 +524,7 @@ export async function generateCombinedPDF(
   // Generate main PDF with overview and image attachments using React PDF
   const mainPdfBuffer = await renderToBuffer(
     <ExpensePDF
+      entryId={entryId}
       status={status}
       name={name}
       iban={iban}
