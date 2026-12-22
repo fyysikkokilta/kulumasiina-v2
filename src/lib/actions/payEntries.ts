@@ -1,17 +1,15 @@
 'use server'
 
-import { inArray } from 'drizzle-orm'
-import { updateTag } from 'next/cache'
 import { z } from 'zod'
 
-import { db } from '@/db'
-import { entry } from '@/db/schema'
 import { isAuthorizedMiddleware } from './isAuthorized'
-import { actionClient } from './safeActionClient'
+import { changeEntry, forEachEntry, localeSchema } from './nocfoAction'
+import { actionClient, ActionError } from './safeActionClient'
 
 const PayEntriesSchema = z.object({
   ids: z.array(z.uuid()),
-  date: z.date()
+  date: z.date(),
+  locale: localeSchema
 })
 
 export const payEntriesAction = actionClient
@@ -20,15 +18,13 @@ export const payEntriesAction = actionClient
   .action(async ({ parsedInput }) => {
     const paidDate = new Date(parsedInput.date)
 
-    await db
-      .update(entry)
-      .set({
-        status: 'paid',
-        paidDate
-      })
-      .where(inArray(entry.id, parsedInput.ids))
-
-    updateTag('admin-entries')
+    await forEachEntry(parsedInput.ids, parsedInput.locale, async (e, voucherId, t) => {
+      // An entry with a voucher turns paid when its payment is linked in NoCFO
+      if (voucherId !== null) {
+        throw new ActionError(t('paid_in_nocfo', { title: e.title }))
+      }
+      await changeEntry(e, ['approved'], { status: 'paid', paidDate }, t)
+    })
 
     return { success: true }
   })

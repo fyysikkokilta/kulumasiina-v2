@@ -1,4 +1,13 @@
-import { pgEnum, text, timestamp, real, boolean, uuid, snakeCase } from 'drizzle-orm/pg-core'
+import {
+  pgEnum,
+  integer,
+  text,
+  timestamp,
+  real,
+  boolean,
+  uuid,
+  snakeCase
+} from 'drizzle-orm/pg-core'
 
 export const status = pgEnum('status', ['submitted', 'approved', 'paid', 'denied'])
 
@@ -25,6 +34,10 @@ export const entry = snakeCase.table('entry', {
   approvalNote: text(),
   paidDate: timestamp(),
   rejectionDate: timestamp(),
+  rejectionNote: text(),
+  nocfoVoucherId: integer(),
+  nocfoSyncError: text(),
+  incomesRegisterDate: timestamp(),
   archived: boolean().default(false),
   id: uuid().defaultRandom().primaryKey()
 })
@@ -45,6 +58,8 @@ export const mileage = snakeCase.table('mileage', {
   route: text().notNull(),
   distance: real().notNull(),
   plateNo: text().notNull(),
+  // €/km when the mileage was submitted; null on rows from before rates were stored
+  rate: real(),
   account: text(),
   id: uuid().defaultRandom().primaryKey(),
   entryId: uuid()

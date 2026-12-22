@@ -12,6 +12,7 @@ const en = {
     payee_contact_placeholder: 'Telegram / Email / Phone',
     iban: 'IBAN',
     iban_placeholder: 'FI12 3456 7890 1234 56',
+    remember_payee: 'Save the details above in this browser',
     claim_title: 'Claim Title',
     claim_title_placeholder: '(event) items and mileages',
     personal_id_code: 'Personal ID Code',
@@ -119,6 +120,11 @@ const en = {
   },
   FormResult: {
     success: {
+      status_link_note:
+        'Save this link to follow your claim. Anyone who has it can see the title, sum and status.',
+      status_link: 'Track your claim',
+      status_link_expenses: 'Track your expenses',
+      status_link_mileages: 'Track your mileage',
       title: 'Success!',
       sub_title: 'Your expense claim has been submitted successfully.',
       send_another: 'Submit Another'
@@ -142,6 +148,7 @@ const en = {
     other_language: 'FI'
   },
   AdminEntryTable: {
+    search: 'Search by reference number or sum',
     table: {
       archived: 'Archived',
       id: 'ID',
@@ -161,7 +168,13 @@ const en = {
       not_receipt: 'Extra attachment',
       route: 'Route',
       plate_number: 'Plate Number',
-      select: 'Select...'
+      select: 'Select...',
+      reference: 'Barcode reference',
+      status_link: 'Status page',
+      nocfo_voucher: 'Open voucher in NoCFO',
+      rejection_note: 'Reason for denial',
+      incomes_register: 'Incomes Register file downloaded',
+      nocfo_error: 'Not in NoCFO'
     },
     table_pagination: {
       previous: 'Previous',
@@ -203,14 +216,14 @@ const en = {
     },
     actions: {
       pdf: 'PDF',
-      csv: 'CSV',
-      zip: 'ZIP',
       edit: 'Edit',
       approve: 'Approve',
       deny: 'Deny',
       pay: 'Pay',
       reset: 'Reset',
-      archive: 'Archive'
+      archive: 'Archive',
+      clear_mark: 'Clear mark',
+      send_to_nocfo: 'Send to NoCFO'
     },
     selection: {
       entries_selected: '{entries, plural, =1 {entry} other {entries}} selected',
@@ -223,9 +236,11 @@ const en = {
       mark_as_paid: 'Mark as Paid',
       reset_selected: 'Reset Selected',
       archive_selected: 'Archive Selected',
-      download_zip: 'Download ZIP',
       remove_old_archived: 'Remove Old Archived Entries ({count})',
-      copy_clipboard_text: 'Copy to clipboard'
+      copy_clipboard_text: 'Copy to clipboard',
+      select_unreported: 'Select unreported mileage ({count})',
+      sync_nocfo: 'Sync from NoCFO',
+      incomes_register: 'Incomes Register file'
     }
   },
   AdminEntryExpandedRow: {
@@ -242,18 +257,82 @@ const en = {
     cancel: 'Cancel',
     close: 'Close'
   },
+  DenyModal: {
+    title: 'Deny Entries',
+    reason: 'Reason',
+    reason_note: 'The claimant will see this on the status page.',
+    reason_error: 'Please enter a reason',
+    submit: 'Deny',
+    cancel: 'Cancel',
+    close: 'Close'
+  },
+  ClaimStatus: {
+    submitted: 'Submitted',
+    approved: 'Approved',
+    paid: 'Paid',
+    denied: 'Denied',
+    reason: 'Reason',
+    copy_link: 'Copy link',
+    not_found:
+      'This claim was not found. The link may be wrong, or the claim may have been removed.',
+    explanation: {
+      submitted: 'We have received your claim. It is waiting for approval.',
+      approved: 'Your claim has been approved and is waiting for payment.',
+      paid: 'Your claim has been paid.',
+      denied: 'Your claim was denied. You can correct it and submit a new one.'
+    }
+  },
   PayModal: {
     title: 'Mark as Paid',
+    title_bank: 'Pay in the bank',
+    paid_from_nocfo: 'This entry turns paid by itself when the payment is linked in NoCFO.',
     date: 'Payment Date',
     date_error: 'Please select payment date',
     submit: 'Mark as Paid',
     cancel: 'Cancel',
     close: 'Close'
   },
+  Nocfo: {
+    not_configured: 'NoCFO is not configured',
+    paid_in_nocfo:
+      'This entry turns paid when its payment is linked to the voucher in NoCFO: {title}',
+    status_changed: 'The status of the entry has changed, so this can no longer be done: {title}',
+    locked_paid: 'The voucher is paid in NoCFO; unlink its payment there first',
+    nothing_to_pay: 'The entry has nothing to pay, so there is nothing to book in NoCFO',
+    missing_account:
+      'Choose a bookkeeping account for every row first: NoCFO books each row to one',
+    unknown_account: 'NoCFO has no account {accounts}',
+    no_payables_account: 'The NoCFO business has no accounts payable account set',
+    attachment: 'An attachment file could not be read',
+    request_failed: 'NoCFO request failed',
+    unexpected: 'Unexpected error'
+  },
+  PaymentCode: {
+    payee: 'Payee',
+    iban: 'IBAN',
+    amount: 'Amount',
+    reference: 'Reference',
+    barcode: 'Bank barcode',
+    copy: 'Copy',
+    reference_note:
+      'Read the barcode with the bank app or paste the digits into the bank as a virtual barcode. A barcode cannot carry a message, so the payment uses a reference number made up for this entry.',
+    not_available:
+      'A bank barcode is only available for a Finnish IBAN and a sum above zero. Pay with the details above.'
+  },
+  IncomesRegister: {
+    not_configured: 'The Incomes Register export is not configured',
+    not_paid: 'Only a paid entry can be reported: {title}',
+    no_mileage: 'The entry has no mileage to report: {title}',
+    already_reported:
+      'An Incomes Register file has already been downloaded for {title}. To make a new one, open the entry and clear the mark.',
+    changed: 'Someone else changed these entries at the same time. Refresh the page and try again.',
+    missing_gov_id: 'The entry has no personal identity code: {title}'
+  },
   DeleteOldArchivedModal: {
     title: 'Remove old archived entries',
     text_1: 'Are you sure you want to remove old archived entries? This action cannot be undone.',
-    text_2: 'Make sure that for each paid entry the pdf has been archived to Procountor.',
+    text_2:
+      'NoCFO keeps its own voucher of each entry; removing entries here does not remove anything there.',
     remove: 'Remove',
     cancel: 'Cancel',
     close: 'Close'
@@ -262,28 +341,6 @@ const en = {
     close: 'Close',
     is_not_receipt: 'Extra attachment',
     loading: 'Loading…'
-  },
-  ExportPage: {
-    title: 'Export',
-    preparing: 'Preparing export…',
-    preparing_subtitle: 'Your download will start automatically.',
-    success_message: 'Download started.',
-    error_title: 'Export Failed',
-    error_subtitle: 'The export could not be completed.',
-    error_code: 'Error code',
-    entry_label: 'Entry',
-    attachment_label: 'Attachment',
-    file_id_label: 'File ID',
-    file_label: 'File',
-    missing_entries_label: 'Missing entries',
-    invalid_request: 'Invalid export request.',
-    network_error: 'Network error. Please try again.',
-    download_again: 'Download Again',
-    retry: 'Retry',
-    back_to_admin: 'Back to Admin',
-    copy_details: 'Copy Details',
-    copy_success: 'Details copied to clipboard.',
-    copy_error: 'Copy failed. Please copy the details manually.'
   }
 } as const
 

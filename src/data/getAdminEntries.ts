@@ -4,6 +4,7 @@ import type { Locale } from 'next-intl'
 
 import { redirect } from '@/i18n/navigation'
 import { db } from '@/db'
+import { entryRows } from '@/db/entry-rows'
 import isAuthorized, { JWT_COOKIE } from '@/utils/isAuthorized'
 
 export const getAdminEntries = async (locale: Locale) => {
@@ -18,14 +19,9 @@ export const getAdminEntries = async (locale: Locale) => {
   }
 
   const entries = await db.query.entry.findMany({
-    with: {
-      items: {
-        with: {
-          attachments: true
-        }
-      },
-      mileages: true
-    }
+    // The table sorts by time, and the two entries of a split claim have the same one
+    orderBy: { id: 'asc' },
+    with: entryRows
   })
   return entries
 }

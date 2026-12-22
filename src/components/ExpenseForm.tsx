@@ -8,9 +8,10 @@ import { Plus } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
 import type { ReactNode } from 'react'
-import { useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { z } from 'zod'
 
+import { useSettings } from '@/components/SettingsProvider'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Required } from '@/components/ui/Required'
@@ -21,6 +22,7 @@ import { env } from '@/lib/env'
 import { calculateFormEntriesTotal } from '@/utils/entry-total-utils'
 import { isEntryItem, isEntryMileage } from '@/utils/entry-utils'
 import { inputClass, textareaClass } from '@/utils/form-styles'
+import { parsePayee, readSavedPayee, savePayee } from '@/utils/saved-payee'
 import { validateFinnishSSN } from '@/utils/validation'
 
 import { ItemDisplay, MileageDisplay } from './EntryDisplay'
@@ -34,18 +36,33 @@ const privacyPolicyLink = (chunks: ReactNode) => (
   </Link>
 )
 
+const neverChanges = () => () => {}
+const notOnServer = () => null
+
 const NEW_ITEM_ID = 'new-item'
 const NEW_MILEAGE_ID = 'new-mileage'
 
 export function ExpenseForm() {
   const t = useTranslations('ExpenseForm')
+  const { mileageRate } = useSettings()
 
+  // Only known in the browser, so the form is first rendered without it
+  const savedPayee = useSyncExternalStore(neverChanges, readSavedPayee, notOnServer)
+  const payee = parsePayee(savedPayee)
+  // Null until the box is touched: then it follows whether something is saved
+  const [rememberChoice, setRememberChoice] = useState<boolean | null>(null)
+  const remember = rememberChoice ?? payee !== null
+
+  const [entryIds, setEntryIds] = useState<Array<string>>([])
   const [status, setStatus] = useState<'idle' | 'success' | 'failure'>('idle')
   const [entries, setEntries] = useState<Array<FormEntry>>([])
   const [editingId, setEditingId] = useState<string | null>(null)
 
   const { execute, status: actionStatus } = useAction(createEntryAction, {
-    onSuccess: () => {
+    onSuccess: ({ data, input }) => {
+      const { name, contact, iban } = input
+      savePayee(remember ? { name, contact, iban } : null)
+      setEntryIds(data.entryIds)
       setStatus('success')
     },
     onError: (error) => {
@@ -84,7 +101,8 @@ export function ExpenseForm() {
 
   const total = calculateFormEntriesTotal(
     entries.filter(isEntryItem).map((e) => e),
-    entries.filter(isEntryMileage).map((e) => e)
+    entries.filter(isEntryMileage).map((e) => e),
+    mileageRate
   )
   const editingEntry = editingId ? (entries.find((entry) => entry.id === editingId) ?? null) : null
 
@@ -167,12 +185,19 @@ export function ExpenseForm() {
 
   // Early return for result states
   if (status !== 'idle') {
-    return <FormResult status={status} onReset={resetForm} />
+    return <FormResult status={status} entryIds={entryIds} onReset={resetForm} />
   }
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Form ref={formRef} onFormSubmit={handleFormSubmit} errors={errors} className="space-y-4">
+      <Form
+        // The fields take their saved values when they are mounted
+        key={savedPayee ?? 'empty'}
+        ref={formRef}
+        onFormSubmit={handleFormSubmit}
+        errors={errors}
+        className="space-y-4"
+      >
         {/* Basic Information Fields */}
         <Field.Root name="name">
           <Field.Label className="mb-1.5 block text-sm font-medium text-gray-700">
@@ -181,6 +206,7 @@ export function ExpenseForm() {
           </Field.Label>
           <Field.Control
             placeholder={t('payee_name_placeholder')}
+            defaultValue={payee?.name}
             maxLength={255}
             autoComplete="off"
             className={inputClass}
@@ -195,6 +221,7 @@ export function ExpenseForm() {
           </Field.Label>
           <Field.Control
             placeholder={t('payee_contact_placeholder')}
+            defaultValue={payee?.contact}
             maxLength={255}
             autoComplete="off"
             className={inputClass}
@@ -209,11 +236,22 @@ export function ExpenseForm() {
           </Field.Label>
           <Field.Control
             placeholder={t('iban_placeholder')}
+            defaultValue={payee?.iban}
             autoComplete="off"
             className={inputClass}
           />
           <Field.Error className="mt-1 text-sm text-red-600" />
         </Field.Root>
+
+        <label className="flex items-start gap-2 text-sm text-gray-700">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={remember}
+            onChange={(e) => setRememberChoice(e.target.checked)}
+          />
+          {t('remember_payee')}
+        </label>
 
         <Field.Root name="title">
           <Field.Label className="mb-1.5 block text-sm font-medium text-gray-700">
@@ -298,7 +336,7 @@ export function ExpenseForm() {
                   onRemove={() => setEntries((prev) => prev.filter((e) => e.id !== entry.id))}
                   key={entry.id}
                   mileage={entry}
-                  mileageRate={env.NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE}
+                  mileageRate={mileageRate}
                 />
               )
             )}

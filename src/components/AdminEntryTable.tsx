@@ -5,7 +5,7 @@ import { flexRender, useTable } from '@tanstack/react-table'
 import { ChevronDown } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
-import { Fragment, useCallback, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AdminEntryExpandedRow } from '@/components/AdminEntryExpandedRow'
 import { adminEntryTableFeatures } from '@/components/adminEntryTableFeatures'
@@ -15,17 +15,23 @@ import {
   toMultiSelectFilter
 } from '@/components/AdminEntryTableColumns'
 import { ApproveModal } from '@/components/ApproveModal'
+import { DenyModal } from '@/components/DenyModal'
 import { DeleteOldArchivedModal } from '@/components/DeleteOldArchivedModal'
 import { ItemForm } from '@/components/ItemForm'
 import { MileageForm } from '@/components/MileageForm'
 import { PayModal } from '@/components/PayModal'
 import { PreviewModal } from '@/components/PreviewModal'
+import { useSettings } from '@/components/SettingsProvider'
 import { Button } from '@/components/ui/Button'
 import { Tag } from '@/components/ui/Tag'
 import type { AdminEntries } from '@/data/getAdminEntries'
 import { archiveEntriesAction } from '@/lib/actions/archiveEntries'
-import { denyEntriesAction } from '@/lib/actions/denyEntries'
+import {
+  clearIncomesRegisterMarkAction,
+  incomesRegisterReportAction
+} from '@/lib/actions/incomesRegisterReport'
 import { resetEntriesAction } from '@/lib/actions/resetEntries'
+import { sendToNocfoAction, syncNocfoAction, syncNocfoOnOpenAction } from '@/lib/actions/syncNocfo'
 import { updateItemAction } from '@/lib/actions/updateItem'
 import { updateMileageAction } from '@/lib/actions/updateMileage'
 import type { FormItemWithAttachments, FormMileage, ItemWithAttachments, Mileage } from '@/db/types'
@@ -35,8 +41,10 @@ import {
   PAGE_SIZES,
   STATUS_COLORS
 } from '@/utils/admin-entry-utils'
+import { matchesSearch } from '@/utils/entry-search'
 import { calculateFormEntriesTotal } from '@/utils/entry-total-utils'
 import { isEntryItem, isEntryMileage } from '@/utils/entry-utils'
+import { inputClass } from '@/utils/form-styles'
 import type { PreviewState } from '@/utils/preview-utils'
 
 const DEFAULT_COLUMN_FILTERS: Array<{ id: string; value: unknown }> = [
@@ -46,62 +54,111 @@ const DEFAULT_COLUMN_FILTERS: Array<{ id: string; value: unknown }> = [
   { id: 'archived', value: ['active'] }
 ]
 
-const DEFAULT_SORTING = [{ id: 'submissionDate', desc: true }]
-
-const openExportPage = (locale: string, apiUrl: string) => {
-  const href = `/${locale}/admin/export?apiUrl=${encodeURIComponent(apiUrl)}`
-  const exportWindow = window.open(href, '_blank')
-
-  if (exportWindow) {
-    exportWindow.opener = null
-  } else {
-    window.location.assign(href)
-  }
+function download(filename: string, xml: string) {
+  const url = URL.createObjectURL(new Blob([xml], { type: 'application/xml' }))
+  const link = Object.assign(document.createElement('a'), { href: url, download: filename })
+  link.click()
+  URL.revokeObjectURL(url)
 }
+
+const DEFAULT_SORTING = [{ id: 'submissionDate', desc: true }]
 
 export function AdminEntryTable({
   entries,
-  oldArchivedCutoff
+  oldArchivedCutoff,
+  nocfoEnabled,
+  nocfoDocumentsUrl,
+  incomesRegisterEnabled
 }: {
   entries: AdminEntries
   oldArchivedCutoff: string
+  nocfoEnabled: boolean
+  nocfoDocumentsUrl: string | null
+  incomesRegisterEnabled: boolean
 }) {
   const t = useTranslations('AdminEntryTable')
   const locale = useLocale()
+  const { accounts, mileageRate } = useSettings()
 
   const [columnFilters, setColumnFilters] =
     useState<Array<{ id: string; value: unknown }>>(DEFAULT_COLUMN_FILTERS)
+  const [search, setSearch] = useState('')
   const [sorting, setSorting] = useState<Array<{ id: string; desc: boolean }>>(DEFAULT_SORTING)
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 })
   const [expandedIds, setExpandedIds] = useState<Partial<Record<string, boolean>>>({})
 
   const [selectedRowKeys, setSelectedRowKeys] = useState<Array<React.Key>>([])
   const [approveModalVisible, setApproveModalVisible] = useState(false)
+  const [denyModalVisible, setDenyModalVisible] = useState(false)
   const [payModalVisible, setPayModalVisible] = useState(false)
   const [deleteOldArchivedModalVisible, setDeleteOldArchivedModalVisible] = useState(false)
   const [modalEntryIds, setModalEntryIds] = useState<Array<string>>([])
   const [editState, setEditState] = useState<ItemWithAttachments | Mileage | null>(null)
   const [previewState, setPreviewState] = useState<PreviewState | null>(null)
 
-  const { execute: denyEntries, status: denyStatus } = useAction(denyEntriesAction, {
-    onSuccess: () => setSelectedRowKeys([]),
-    onError: () => {}
+  // The message of the last failed action, such as a change NoCFO refused
+  const [actionError, setActionError] = useState<string | null>(null)
+  const onError = ({ error }: { error: { serverError?: string } }) =>
+    setActionError(error.serverError ?? null)
+  const onDone = () => {
+    setActionError(null)
+    setSelectedRowKeys([])
+  }
+
+  const { execute: syncNocfo, status: syncStatus } = useAction(syncNocfoAction, {
+    onSuccess: onDone,
+    onError
   })
+  // Paid comes from NoCFO, so it is fetched when the page opens, not only from the button
+  const { execute: syncOnOpen } = useAction(syncNocfoOnOpenAction)
+  const syncedOnOpen = useRef(false)
+  useEffect(() => {
+    if (nocfoEnabled && !syncedOnOpen.current) {
+      syncedOnOpen.current = true
+      syncOnOpen()
+    }
+  }, [nocfoEnabled, syncOnOpen])
+  const { execute: sendToNocfo, status: sendStatus } = useAction(sendToNocfoAction, {
+    onSuccess: onDone,
+    onError
+  })
+  const { execute: incomesRegisterReport, status: incomesRegisterStatus } = useAction(
+    incomesRegisterReportAction,
+    {
+      onSuccess: ({ data }) => {
+        data.files.forEach((file) => download(file.filename, file.xml))
+        onDone()
+      },
+      onError
+    }
+  )
+  const { execute: clearIncomesRegisterMark, status: clearMarkStatus } = useAction(
+    clearIncomesRegisterMarkAction,
+    { onSuccess: onDone, onError }
+  )
   const { execute: archiveEntries, status: archiveStatus } = useAction(archiveEntriesAction, {
-    onSuccess: () => setSelectedRowKeys([]),
-    onError: () => {}
+    onSuccess: onDone,
+    onError
   })
   const { execute: resetEntries, status: resetStatus } = useAction(resetEntriesAction, {
-    onSuccess: () => setSelectedRowKeys([]),
-    onError: () => {}
+    onSuccess: onDone,
+    onError
   })
+  const closeEdit = () => {
+    setActionError(null)
+    setEditState(null)
+  }
+  const failEdit: typeof onError = (args) => {
+    onError(args)
+    setEditState(null)
+  }
   const { execute: updateItem, status: updateItemStatus } = useAction(updateItemAction, {
-    onSuccess: () => setEditState(null),
-    onError: () => {}
+    onSuccess: closeEdit,
+    onError: failEdit
   })
   const { execute: updateMileage, status: updateMileageStatus } = useAction(updateMileageAction, {
-    onSuccess: () => setEditState(null),
-    onError: () => {}
+    onSuccess: closeEdit,
+    onError: failEdit
   })
 
   const tableData = useMemo(
@@ -109,9 +166,20 @@ export function AdminEntryTable({
       entries.map((entry) => ({
         ...entry,
         key: entry.id,
-        total: calculateFormEntriesTotal(entry.items, entry.mileages)
+        total: calculateFormEntriesTotal(entry.items, entry.mileages, mileageRate)
       })),
-    [entries]
+    [entries, mileageRate]
+  )
+  // A payment on the bank statement may be of any entry, so a search ignores the filters
+  const isSearching = search.trim() !== ''
+  const shownData = useMemo(
+    () => (isSearching ? tableData.filter((e) => matchesSearch(e, search)) : tableData),
+    [tableData, isSearching, search]
+  )
+  // Archived ones are done with; the rest should be reported before they are archived
+  const unreported = tableData.filter(
+    (e) =>
+      e.status === 'paid' && !e.archived && e.mileages.length > 0 && e.incomesRegisterDate === null
   )
   const toBeDeleted = useMemo(
     () => entries.filter((e) => isOldArchived(e, oldArchivedCutoff)).length,
@@ -134,6 +202,7 @@ export function AdminEntryTable({
     }
     updateItem({
       id: editState.id,
+      locale,
       ...itemData
     })
   }
@@ -143,6 +212,7 @@ export function AdminEntryTable({
     }
     updateMileage({
       id: editState.id,
+      locale,
       ...mileageData
     })
   }
@@ -151,21 +221,20 @@ export function AdminEntryTable({
     setModalEntryIds(getTargetIds(ids))
     setApproveModalVisible(true)
   }
-  const handleDeny = (ids?: Array<string>) => denyEntries({ ids: getTargetIds(ids) })
+  const handleDeny = (ids?: Array<string>) => {
+    setModalEntryIds(getTargetIds(ids))
+    setDenyModalVisible(true)
+  }
   const handlePay = (ids?: Array<string>) => {
     setModalEntryIds(getTargetIds(ids))
     setPayModalVisible(true)
   }
-  const handleArchive = (ids?: Array<string>) => archiveEntries({ ids: getTargetIds(ids) })
-  const handleReset = (ids?: Array<string>) => resetEntries({ ids: getTargetIds(ids) })
-  const handleMultiZipDownload = () => {
-    const ids = selectedRowKeys.map(String)
-    openExportPage(locale, `/api/entry/multi/zip?entry_ids=${ids.join(',')}`)
-  }
+  const handleArchive = (ids?: Array<string>) => archiveEntries({ ids: getTargetIds(ids), locale })
+  const handleReset = (ids?: Array<string>) => resetEntries({ ids: getTargetIds(ids), locale })
   const handleCopyClipboardText = () => {
     const lines = tableData
       .filter((e) => selectedRowKeys.includes(e.id))
-      .map((entry) => formatEntryForClipboard(entry))
+      .map((entry) => formatEntryForClipboard(entry, accounts))
     void navigator.clipboard.writeText(lines.join('\n'))
   }
 
@@ -213,7 +282,6 @@ export function AdminEntryTable({
     () =>
       getAdminEntryTableColumns({
         t,
-        locale,
         toggleExpand,
         expandedIds,
         getStatusColor,
@@ -224,7 +292,6 @@ export function AdminEntryTable({
       }),
     [
       t,
-      locale,
       toggleExpand,
       expandedIds,
       getStatusColor,
@@ -238,11 +305,11 @@ export function AdminEntryTable({
 
   const table = useTable({
     features: adminEntryTableFeatures,
-    data: tableData,
+    data: shownData,
     columns,
     getRowId: (row) => row.id,
     state: {
-      columnFilters,
+      columnFilters: isSearching ? [] : columnFilters,
       sorting,
       pagination,
       rowSelection: rowSelectionState
@@ -277,7 +344,10 @@ export function AdminEntryTable({
   const allSelectedDenied = selectedStatus === 'denied'
   const noneArchived = selectedEntries.every((e) => !e.archived)
   const allSelectedSameStatus = selectedStatuses.length === 1
+  // An entry with a NoCFO voucher turns paid when its payment is linked there
+  const nonePaidInNocfo = !nocfoEnabled || selectedEntries.every((e) => e.nocfoVoucherId === null)
 
+  const modalEntries = tableData.filter((e) => modalEntryIds.includes(e.id))
   const pageRows = table.getRowModel().rows
   const totalRows = table.getSortedRowModel().rows.length
   const pageCount = table.getPageCount()
@@ -296,10 +366,22 @@ export function AdminEntryTable({
         }}
       />
 
+      <DenyModal
+        visible={denyModalVisible}
+        onCancel={() => setDenyModalVisible(false)}
+        entryIds={modalEntryIds}
+        onSuccess={() => {
+          setDenyModalVisible(false)
+          onDone()
+        }}
+      />
+
       <PayModal
         visible={payModalVisible}
         onCancel={() => setPayModalVisible(false)}
         entryIds={modalEntryIds}
+        entry={modalEntries.length === 1 ? modalEntries[0] : null}
+        manual={!nocfoEnabled || modalEntries.every((e) => e.nocfoVoucherId === null)}
         onSuccess={() => {
           setPayModalVisible(false)
           setSelectedRowKeys([])
@@ -336,6 +418,17 @@ export function AdminEntryTable({
       <div className="space-y-4">
         <div className="flex min-h-12 items-center justify-between gap-4">
           <div className="flex min-w-0 flex-1 items-center gap-4">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+              }}
+              placeholder={t('search')}
+              aria-label={t('search')}
+              className={`${inputClass} max-w-64`}
+            />
             {selectedRowKeys.length > 0 && (
               <div className="rounded-md border border-blue-200 bg-blue-50 px-3 py-2">
                 <span>
@@ -374,12 +467,11 @@ export function AdminEntryTable({
                 variant="secondary"
                 onClick={() => handleDeny()}
                 disabled={selectedRowKeys.length === 0}
-                actionStatus={denyStatus}
               >
                 {t('bulk_actions.deny_selected')}
               </Button>
             )}
-            {allSelectedApproved && noneArchived && (
+            {allSelectedApproved && noneArchived && nonePaidInNocfo && (
               <Button
                 variant="secondary"
                 onClick={() => handlePay()}
@@ -409,19 +501,42 @@ export function AdminEntryTable({
                 {t('bulk_actions.archive_selected')}
               </Button>
             )}
-            {allSelectedPaid && (
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={handleMultiZipDownload}
-                disabled={selectedRowKeys.length === 0}
-              >
-                {t('bulk_actions.download_zip')}
-              </Button>
-            )}
             {selectedRowKeys.length > 0 && (
               <Button variant="secondary" type="button" onClick={handleCopyClipboardText}>
                 {t('bulk_actions.copy_clipboard_text')}
+              </Button>
+            )}
+            {incomesRegisterEnabled &&
+              allSelectedPaid &&
+              selectedEntries.every(
+                (e) => e.mileages.length > 0 && e.incomesRegisterDate === null
+              ) && (
+                <Button
+                  variant="secondary"
+                  type="button"
+                  onClick={() => incomesRegisterReport({ ids: getTargetIds(), locale })}
+                  actionStatus={incomesRegisterStatus}
+                >
+                  {t('bulk_actions.incomes_register')}
+                </Button>
+              )}
+            {incomesRegisterEnabled && unreported.length > 0 && selectedRowKeys.length === 0 && (
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => setSelectedRowKeys(unreported.map((e) => e.id))}
+              >
+                {t('bulk_actions.select_unreported', { count: String(unreported.length) })}
+              </Button>
+            )}
+            {nocfoEnabled && (
+              <Button
+                variant="secondary"
+                type="button"
+                onClick={() => syncNocfo({ locale })}
+                actionStatus={syncStatus}
+              >
+                {t('bulk_actions.sync_nocfo')}
               </Button>
             )}
             {toBeDeleted > 0 && (
@@ -437,6 +552,15 @@ export function AdminEntryTable({
             )}
           </div>
         </div>
+
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {actionError}
+          </div>
+        )}
 
         <div
           className="overflow-x-auto rounded bg-white p-1.5 shadow"
@@ -494,9 +618,15 @@ export function AdminEntryTable({
                               onPay={handlePay}
                               onReset={handleReset}
                               onArchive={handleArchive}
-                              denyStatus={denyStatus}
                               archiveStatus={archiveStatus}
                               resetStatus={resetStatus}
+                              nocfoEnabled={nocfoEnabled}
+                              nocfoDocumentsUrl={nocfoDocumentsUrl}
+                              onClearIncomesRegisterMark={(id) => clearIncomesRegisterMark({ id })}
+                              clearMarkStatus={clearMarkStatus}
+                              onSendToNocfo={(ids) => sendToNocfo({ ids, locale })}
+                              sendStatus={sendStatus}
+                              onActionError={setActionError}
                               setEditState={setEditState}
                               setPreviewState={setPreviewState}
                             />

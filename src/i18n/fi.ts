@@ -12,6 +12,7 @@ const fi = {
     payee_contact_placeholder: 'Telegram / Sähköposti / Puhelinnumero',
     iban: 'IBAN',
     iban_placeholder: 'FI12 3456 7890 1234 56',
+    remember_payee: 'Tallenna yllä olevat tiedot tähän selaimeen',
     claim_title: 'Kulukorvauksen otsikko',
     claim_title_placeholder: '(tapahtuma) kulut ja matkat',
     personal_id_code: 'Henkilötunnus',
@@ -118,6 +119,11 @@ const fi = {
   },
   FormResult: {
     success: {
+      status_link_note:
+        'Tallenna linkki, niin voit seurata hakemuksesi käsittelyä. Kaikki, joilla on linkki, näkevät hakemuksen otsikon, summan ja tilan.',
+      status_link: 'Seuraa hakemusta',
+      status_link_expenses: 'Seuraa kuluhakemusta',
+      status_link_mileages: 'Seuraa matkahakemusta',
       title: 'Onnistui!',
       sub_title: 'Kulukorvaushakemus on lähetetty onnistuneesti.',
       send_another: 'Lähetä toinen'
@@ -141,6 +147,7 @@ const fi = {
     other_language: 'EN'
   },
   AdminEntryTable: {
+    search: 'Hae viitenumerolla tai summalla',
     table: {
       archived: 'Arkistoitu',
       id: 'ID',
@@ -160,7 +167,13 @@ const fi = {
       not_receipt: 'Lisäliite',
       route: 'Reitti',
       plate_number: 'Rekisterinumero',
-      select: 'Valitse...'
+      select: 'Valitse...',
+      reference: 'Viivakoodin viitenumero',
+      status_link: 'Seurantasivu',
+      nocfo_voucher: 'Avaa tosite NoCFO:ssa',
+      rejection_note: 'Hylkäyksen syy',
+      incomes_register: 'Tulorekisteritiedosto ladattu',
+      nocfo_error: 'Ei viety NoCFO:hon'
     },
     table_pagination: {
       previous: 'Edellinen',
@@ -202,14 +215,14 @@ const fi = {
     },
     actions: {
       pdf: 'PDF',
-      csv: 'CSV',
-      zip: 'ZIP',
       edit: 'Muokkaa',
       approve: 'Hyväksy',
       deny: 'Hylkää',
       pay: 'Merkitse maksetuiksi',
       reset: 'Nollaa',
-      archive: 'Arkistoi'
+      archive: 'Arkistoi',
+      clear_mark: 'Poista merkintä',
+      send_to_nocfo: 'Lähetä NoCFO:hon'
     },
     selection: {
       entries_selected: '{entries, plural, =1 {hakemus} other {hakemusta}} valittu',
@@ -222,9 +235,11 @@ const fi = {
       mark_as_paid: 'Merkitse maksetuiksi',
       reset_selected: 'Nollaa valitut',
       archive_selected: 'Arkistoi valitut',
-      download_zip: 'Lataa ZIP',
       remove_old_archived: 'Poista vanhat arkistoidut hakemukset ({count})',
-      copy_clipboard_text: 'Kopioi leikepöydälle'
+      copy_clipboard_text: 'Kopioi leikepöydälle',
+      select_unreported: 'Valitse tulorekisteriin ilmoittamattomat ({count})',
+      sync_nocfo: 'Hae muutokset NoCFO:sta',
+      incomes_register: 'Tulorekisteritiedosto'
     }
   },
   AdminEntryExpandedRow: {
@@ -241,18 +256,82 @@ const fi = {
     cancel: 'Peruuta',
     close: 'Sulje'
   },
+  DenyModal: {
+    title: 'Hylkää hakemus',
+    reason: 'Syy',
+    reason_note: 'Hakija näkee tämän seurantasivulla.',
+    reason_error: 'Kirjoita hylkäyksen syy',
+    submit: 'Hylkää',
+    cancel: 'Peruuta',
+    close: 'Sulje'
+  },
+  ClaimStatus: {
+    submitted: 'Vastaanotettu',
+    approved: 'Hyväksytty',
+    paid: 'Maksettu',
+    denied: 'Hylätty',
+    reason: 'Syy',
+    copy_link: 'Kopioi linkki',
+    not_found: 'Hakemusta ei löytynyt. Linkki voi olla virheellinen tai hakemus on jo poistettu.',
+    explanation: {
+      submitted: 'Hakemuksesi on vastaanotettu ja odottaa käsittelyä.',
+      approved: 'Hakemuksesi on hyväksytty ja odottaa maksua.',
+      paid: 'Korvaus on maksettu tilillesi.',
+      denied: 'Hakemuksesi on hylätty. Voit lähettää uuden, korjatun hakemuksen.'
+    }
+  },
   PayModal: {
     title: 'Merkitse maksetuiksi',
+    title_bank: 'Maksa pankissa',
+    paid_from_nocfo:
+      'Hakemus merkitään maksetuksi automaattisesti, kun maksu on kohdistettu NoCFO:ssa.',
     date: 'Maksupäivä',
     date_error: 'Valitse maksupäivä',
     submit: 'Merkitse maksetuiksi',
     cancel: 'Peruuta',
     close: 'Sulje'
   },
+  Nocfo: {
+    not_configured: 'NoCFO-integraatiota ei ole otettu käyttöön',
+    paid_in_nocfo:
+      'Hakemus {title} merkitään maksetuksi, kun sen maksu on kohdistettu tositteeseen NoCFO:ssa',
+    status_changed: 'Hakemuksen {title} tila on muuttunut, joten toimintoa ei voi enää tehdä',
+    locked_paid: 'Tosite on jo maksettu NoCFO:ssa. Poista ensin maksun kohdistus NoCFO:ssa.',
+    nothing_to_pay: 'Hakemuksessa ei ole maksettavaa, joten NoCFO:hon ei ole kirjattavaa',
+    missing_account:
+      'Valitse ensin kirjanpitotili jokaiselle riville. NoCFO kirjaa jokaisen rivin tilille.',
+    unknown_account: 'Tiliä {accounts} ei löydy NoCFO:sta',
+    no_payables_account: 'NoCFO:ssa ei ole asetettu ostovelkojen tiliä',
+    attachment: 'Liitetiedoston lukeminen epäonnistui',
+    request_failed: 'Yhteys NoCFO:hon epäonnistui',
+    unexpected: 'Odottamaton virhe'
+  },
+  PaymentCode: {
+    payee: 'Saaja',
+    iban: 'IBAN',
+    amount: 'Summa',
+    reference: 'Viitenumero',
+    barcode: 'Pankkiviivakoodi',
+    copy: 'Kopioi',
+    reference_note:
+      'Lue viivakoodi pankkisovelluksella tai liitä numerosarja pankkiin virtuaaliviivakoodina. Viivakoodiin ei voi liittää viestiä, joten maksussa käytetään tälle hakemukselle luotua viitenumeroa.',
+    not_available:
+      'Pankkiviivakoodin voi luoda vain suomalaiselle IBAN-tilinumerolle ja nollaa suuremmalle summalle. Maksa yllä olevilla tiedoilla.'
+  },
+  IncomesRegister: {
+    not_configured: 'Tulorekisterivientiä ei ole otettu käyttöön',
+    not_paid: 'Vain maksetun hakemuksen voi ilmoittaa: {title}',
+    no_mileage: 'Hakemuksessa ei ole ilmoitettavia kilometrikorvauksia: {title}',
+    already_reported:
+      'Hakemuksesta {title} on jo ladattu tulorekisteritiedosto. Jos tarvitset uuden, avaa hakemus ja poista merkintä.',
+    changed: 'Joku muu muutti hakemuksia samaan aikaan. Päivitä sivu ja yritä uudelleen.',
+    missing_gov_id: 'Hakemuksesta puuttuu henkilötunnus: {title}'
+  },
   DeleteOldArchivedModal: {
     title: 'Poista vanhat arkistoidut hakemukset',
     text_1: 'Haluatko varmasti poistaa vanhat arkistoidut hakemukset? Tätä toimintoa ei voi perua.',
-    text_2: 'Varmista, että jokaisen maksetun hakemuksen PDF on arkistoitu Procountoriin.',
+    text_2:
+      'NoCFO säilyttää oman tositteensa jokaisesta hakemuksesta; hakemusten poistaminen täältä ei poista sieltä mitään.',
     remove: 'Poista',
     cancel: 'Peruuta',
     close: 'Sulje'
@@ -261,28 +340,6 @@ const fi = {
     close: 'Sulje',
     is_not_receipt: 'Lisäliite',
     loading: 'Ladataan…'
-  },
-  ExportPage: {
-    title: 'Vienti',
-    preparing: 'Valmistellaan vientiä…',
-    preparing_subtitle: 'Lataus käynnistyy automaattisesti.',
-    success_message: 'Lataus käynnistyi.',
-    error_title: 'Vienti epäonnistui',
-    error_subtitle: 'Vientiä ei voitu suorittaa loppuun.',
-    error_code: 'Virhekoodi',
-    entry_label: 'Hakemus',
-    attachment_label: 'Liite',
-    file_id_label: 'Tiedoston tunniste',
-    file_label: 'Tiedosto',
-    missing_entries_label: 'Puuttuvat hakemukset',
-    invalid_request: 'Virheellinen vientipyyntö.',
-    network_error: 'Verkkovirhe. Yritä uudelleen.',
-    download_again: 'Lataa uudelleen',
-    retry: 'Yritä uudelleen',
-    back_to_admin: 'Takaisin hallintaan',
-    copy_details: 'Kopioi tiedot',
-    copy_success: 'Tiedot kopioitu leikepöydälle.',
-    copy_error: 'Kopiointi epäonnistui. Kopioi tiedot käsin.'
   }
 } as const
 

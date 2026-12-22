@@ -5,7 +5,7 @@ import { Field } from '@base-ui/react/field'
 import { Form } from '@base-ui/react/form'
 import { Input } from '@base-ui/react/input'
 import { X } from 'lucide-react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
 import { useRef, useState } from 'react'
 import { z } from 'zod'
@@ -33,13 +33,18 @@ function ApproveModalContent({ visible, onCancel, entryIds, onSuccess }: Approve
     undefined
   )
   const t = useTranslations('ApproveModal')
+  const locale = useLocale()
 
   const approveFormSchema = z.object({
     date: z.iso.date(t('date_error')).transform((val) => new Date(val)),
     approvalNote: z.string().min(1, t('approval_note_error')).max(100, t('approval_note_error'))
   })
 
-  const { execute, status } = useAction(approveEntriesAction, {
+  const {
+    execute,
+    status,
+    result: actionResult
+  } = useAction(approveEntriesAction, {
     onSuccess: () => {
       setErrors(undefined)
       onSuccess?.()
@@ -61,9 +66,9 @@ function ApproveModalContent({ visible, onCancel, entryIds, onSuccess }: Approve
     execute({
       ids: entryIds,
       date: result.data.date,
-      approvalNote: result.data.approvalNote
+      approvalNote: result.data.approvalNote,
+      locale
     })
-    formRef.current?.reset()
   }
 
   const handleCancel = () => {
@@ -113,6 +118,12 @@ function ApproveModalContent({ visible, onCancel, entryIds, onSuccess }: Approve
               />
               <Field.Error className="mt-1 text-sm text-red-600" />
             </Field.Root>
+
+            {actionResult.serverError && (
+              <div role="alert" className="text-sm text-red-600">
+                {actionResult.serverError}
+              </div>
+            )}
 
             <div className="flex gap-2">
               <Button type="submit" variant="primary" actionStatus={status}>

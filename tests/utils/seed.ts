@@ -76,21 +76,21 @@ export async function seedTestData() {
       entryId: testEntryIds.submitted,
       description: 'Submitted item',
       date: new Date('2025-01-01T10:00:00.000Z'),
-      account: null
+      account: '4205'
     },
     {
       id: testItemIds.submittedSecond,
       entryId: testEntryIds.submittedSecond,
       description: 'Submitted item 2',
       date: new Date('2025-01-01T11:00:00.000Z'),
-      account: null
+      account: '4205'
     },
     {
       id: testItemIds.approved,
       entryId: testEntryIds.approved,
       description: 'Approved item',
       date: new Date('2025-01-01T10:00:00.000Z'),
-      account: null
+      account: '4205'
     },
     {
       id: testItemIds.paid,

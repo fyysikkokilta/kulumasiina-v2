@@ -1,16 +1,19 @@
 'use server'
 
 import { eq } from 'drizzle-orm'
-import { updateTag } from 'next/cache'
 import { z } from 'zod'
 
 import { db } from '@/db'
 import { mileage } from '@/db/schema'
+import { nocfoEnabled } from '@/lib/nocfo'
+import { pushEntry } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
+import { forEachEntry, localeSchema, requireEditable } from './nocfoAction'
 import { actionClient } from './safeActionClient'
 
 const MileageUpdateSchema = z.object({
   id: z.uuid(),
+  locale: localeSchema,
   description: z.string().min(1).max(500),
   date: z.date(),
   route: z.string().min(1).max(500),
@@ -33,19 +36,21 @@ export const updateMileageAction = actionClient
   .use(isAuthorizedMiddleware)
   .action(async ({ parsedInput }) => {
     const { id, description, date, route, distance, plateNo, account } = parsedInput
-    await db
-      .update(mileage)
-      .set({
-        description,
-        date,
-        route,
-        distance,
-        plateNo,
-        account
-      })
+    const [row] = await db
+      .select({ entryId: mileage.entryId })
+      .from(mileage)
       .where(eq(mileage.id, id))
 
-    updateTag('admin-entries')
+    await forEachEntry(row ? [row.entryId] : [], parsedInput.locale, async (e, voucherId, t) => {
+      await requireEditable(e, voucherId, t)
+      await db
+        .update(mileage)
+        .set({ description, date, route, distance, plateNo, account })
+        .where(eq(mileage.id, id))
+      if (nocfoEnabled()) {
+        await pushEntry(e.id)
+      }
+    })
 
     return { success: true }
   })

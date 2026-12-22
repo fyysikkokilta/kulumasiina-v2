@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /**
  * Structured error payload returned by export API routes on failure.
- * Success responses remain binary downloads (PDF/CSV/ZIP).
+ * Success responses remain binary downloads (PDF).
  */
 export const exportErrorPayloadSchema = z.object({
   code: z.enum([

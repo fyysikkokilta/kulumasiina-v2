@@ -2,8 +2,7 @@ import dayjs from 'dayjs'
 
 import type { EntryRow } from '@/components/AdminEntryTableColumns'
 import type { AdminEntries } from '@/data/getAdminEntries'
-
-import { bookkeepingAccounts } from './bookkeeping-accounts'
+import type { AccountOption } from '@/data/getSettings'
 
 export const PAGE_SIZES = [10, 25, 50] as const
 
@@ -34,7 +33,10 @@ export function isOldArchived(entry: AdminEntries[number], cutoffIso: string) {
   return !!(date && date.isBefore(cutoff))
 }
 
-export function formatEntryForClipboard(entry: EntryRow) {
+export function formatEntryForClipboard(
+  entry: EntryRow,
+  bookkeepingAccounts: Array<AccountOption>
+) {
   const accounts = [...entry.items.map((i) => i.account), ...entry.mileages.map((m) => m.account)]
   const labels = [...new Set(accounts)]
     .flatMap((v) => bookkeepingAccounts.find((a) => a.value === v)?.label || [])

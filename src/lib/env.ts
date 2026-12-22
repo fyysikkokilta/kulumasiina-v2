@@ -20,7 +20,24 @@ export const env = createEnv({
         message: 'ADMIN_EMAILS must be a comma-separated list of email addresses'
       }),
 
-    MILEAGE_PROCOUNTOR_PRODUCT_ID: z.string().default('v2025_kmkorv'),
+    // NoCFO Configuration
+    NOCFO_API_URL: z.url().default('https://api.nocfo.io'),
+    // Without a token and a slug the NoCFO integration is off
+    NOCFO_API_TOKEN: z.string().optional(),
+    NOCFO_BUSINESS_SLUG: z.string().optional(),
+    NOCFO_WEBHOOK_USERNAME: z.string().default('kulumasiina'),
+    // Without a password the webhook route answers 404
+    NOCFO_WEBHOOK_PASSWORD: z.string().optional(),
+
+    // Incomes Register (tulorekisteri) export of mileage allowances. Off without the
+    // payer's business ID and a contact person.
+    INCOMES_REGISTER_PAYER_ID: z
+      .string()
+      .regex(/^\d{7}-\d$/)
+      .optional(),
+    INCOMES_REGISTER_CONTACT_NAME: z.string().max(200).optional(),
+    INCOMES_REGISTER_CONTACT_PHONE: z.string().max(40).optional(),
+    INCOMES_REGISTER_CONTACT_EMAIL: z.email().max(70).default('rahastonhoitaja@fyysikkokilta.fi'),
 
     // JWT Configuration
     JWT_SECRET: z.string(),

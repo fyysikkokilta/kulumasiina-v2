@@ -1,12 +1,14 @@
 'use server'
 
 import { eq } from 'drizzle-orm'
-import { updateTag } from 'next/cache'
 import { z } from 'zod'
 
 import { db } from '@/db'
 import { item, mileage } from '@/db/schema'
+import { nocfoEnabled } from '@/lib/nocfo'
+import { pushEntry } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
+import { forEachEntry, localeSchema, requireEditable } from './nocfoAction'
 import { actionClient } from './safeActionClient'
 
 const BookkeepingAccountSchema = z.object({
@@ -15,30 +17,29 @@ const BookkeepingAccountSchema = z.object({
     .string()
     .max(4)
     .regex(/^[0-9]{0,4}$/, 'Account must be 0-4 digits'),
-  isMileage: z.boolean()
+  isMileage: z.boolean(),
+  locale: localeSchema
 })
 
 export const updateBookkeepingAccountAction = actionClient
   .inputSchema(BookkeepingAccountSchema)
   .use(isAuthorizedMiddleware)
   .action(async ({ parsedInput }) => {
-    if (parsedInput.isMileage) {
-      await db
-        .update(mileage)
-        .set({
-          account: parsedInput.account
-        })
-        .where(eq(mileage.id, parsedInput.id))
-    } else {
-      await db
-        .update(item)
-        .set({
-          account: parsedInput.account
-        })
-        .where(eq(item.id, parsedInput.id))
-    }
+    const { id, account, isMileage } = parsedInput
+    const [row] = isMileage
+      ? await db.select({ entryId: mileage.entryId }).from(mileage).where(eq(mileage.id, id))
+      : await db.select({ entryId: item.entryId }).from(item).where(eq(item.id, id))
 
-    updateTag('admin-entries')
+    await forEachEntry(row ? [row.entryId] : [], parsedInput.locale, async (e, voucherId, t) => {
+      await requireEditable(e, voucherId, t)
+      await (isMileage
+        ? db.update(mileage).set({ account }).where(eq(mileage.id, id))
+        : db.update(item).set({ account }).where(eq(item.id, id)))
+      // The voucher books the row to this account
+      if (nocfoEnabled()) {
+        await pushEntry(e.id)
+      }
+    })
 
     return { success: true }
   })

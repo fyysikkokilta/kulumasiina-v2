@@ -1,33 +1,39 @@
 'use server'
 
-import { inArray } from 'drizzle-orm'
-import { updateTag } from 'next/cache'
 import { z } from 'zod'
 
-import { db } from '@/db'
-import { entry } from '@/db/schema'
+import { nocfoEnabled } from '@/lib/nocfo'
+import { removeLostVouchers } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
+import { changeEntry, forEachEntry, localeSchema, requireStatus } from './nocfoAction'
 import { actionClient } from './safeActionClient'
 
-const ChangeStatusSchema = z.object({
-  ids: z.array(z.uuid())
+const DenyEntriesSchema = z.object({
+  ids: z.array(z.uuid()),
+  rejectionNote: z.string().trim().min(1).max(500),
+  locale: localeSchema
 })
 
 export const denyEntriesAction = actionClient
-  .inputSchema(ChangeStatusSchema)
+  .inputSchema(DenyEntriesSchema)
   .use(isAuthorizedMiddleware)
   .action(async ({ parsedInput }) => {
+    const { ids, locale, rejectionNote } = parsedInput
     const now = new Date()
 
-    await db
-      .update(entry)
-      .set({
-        status: 'denied',
-        rejectionDate: now
-      })
-      .where(inArray(entry.id, parsedInput.ids))
-
-    updateTag('admin-entries')
+    await forEachEntry(ids, locale, async (e, _voucherId, t) => {
+      requireStatus(e, ['submitted'], t)
+      // An approval that failed midway may have left a voucher behind
+      if (nocfoEnabled() && e.nocfoSyncError !== null) {
+        await removeLostVouchers(e.id)
+      }
+      await changeEntry(
+        e,
+        ['submitted'],
+        { status: 'denied', rejectionDate: now, rejectionNote, nocfoSyncError: null },
+        t
+      )
+    })
 
     return { success: true }
   })

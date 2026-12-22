@@ -1,14 +1,17 @@
 import dayjs from 'dayjs'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { useAction } from 'next-safe-action/hooks'
 import type { HookActionStatus } from 'next-safe-action/hooks'
 
 import { AccountSelect, accountSelectTriggerClass } from '@/components/AccountSelect'
+import { useSettings } from '@/components/SettingsProvider'
+import { StatusLink } from '@/components/StatusLink'
+import { referenceNumber } from '@/utils/bank-barcode'
+import { rateOf } from '@/utils/entry-total-utils'
 import { Button } from '@/components/ui/Button'
 import { Tag } from '@/components/ui/Tag'
 import { updateBookkeepingAccountAction } from '@/lib/actions/updateBookkeepingAccount'
 import type { EntryWithItemsAndMileages, ItemWithAttachments, Mileage } from '@/db/types'
-import { env } from '@/lib/env'
 import { prepareAttachmentPreview } from '@/utils/preview-utils'
 import type { PreviewState } from '@/utils/preview-utils'
 
@@ -19,9 +22,15 @@ interface AdminEntryExpandedRowProps {
   onPay: (ids?: Array<string>) => void
   onReset: (ids?: Array<string>) => void
   onArchive: (ids?: Array<string>) => void
-  denyStatus?: HookActionStatus
   archiveStatus?: HookActionStatus
   resetStatus?: HookActionStatus
+  nocfoEnabled: boolean
+  nocfoDocumentsUrl: string | null
+  onClearIncomesRegisterMark: (id: string) => void
+  clearMarkStatus?: HookActionStatus
+  onSendToNocfo: (ids: Array<string>) => void
+  sendStatus?: HookActionStatus
+  onActionError: (message: string | null) => void
   setEditState: (state: ItemWithAttachments | Mileage | null) => void
   setPreviewState: (state: PreviewState | null) => void
 }
@@ -33,13 +42,28 @@ export function AdminEntryExpandedRow({
   onPay,
   onReset,
   onArchive,
-  denyStatus = 'idle',
   archiveStatus = 'idle',
   resetStatus = 'idle',
+  nocfoEnabled,
+  nocfoDocumentsUrl,
+  onClearIncomesRegisterMark,
+  clearMarkStatus = 'idle',
+  onSendToNocfo,
+  sendStatus = 'idle',
+  onActionError,
   setEditState,
   setPreviewState
 }: AdminEntryExpandedRowProps) {
   const t = useTranslations('AdminEntryTable')
+  const locale = useLocale()
+  const { mileageRate } = useSettings()
+  const inNocfo = nocfoEnabled && record.nocfoVoucherId !== null
+  // A paid voucher is settled in NoCFO's books, so the entry is frozen with it
+  const readOnly = !!record.archived || (inNocfo && record.status === 'paid')
+  const needsSending =
+    nocfoEnabled &&
+    record.status === 'approved' &&
+    (record.nocfoVoucherId === null || record.nocfoSyncError !== null)
 
   const onPreviewAttachment = (
     fileId: string,
@@ -61,8 +85,8 @@ export function AdminEntryExpandedRow({
   const { execute: updateBookkeepingAccount, status: updateBookkeepingAccountStatus } = useAction(
     updateBookkeepingAccountAction,
     {
-      onSuccess: () => {},
-      onError: () => {}
+      onSuccess: () => onActionError(null),
+      onError: ({ error }) => onActionError(error.serverError ?? null)
     }
   )
 
@@ -109,10 +133,11 @@ export function AdminEntryExpandedRow({
                         updateBookkeepingAccount({
                           id: item.id,
                           account: value,
-                          isMileage: false
+                          isMileage: false,
+                          locale
                         })
                       }
-                      disabled={!!record.archived}
+                      disabled={readOnly}
                       actionStatus={updateBookkeepingAccountStatus}
                       triggerClassName={accountSelectTriggerClass}
                       size="sm"
@@ -121,7 +146,7 @@ export function AdminEntryExpandedRow({
                       variant="secondary"
                       size="small"
                       onClick={() => setEditState(item)}
-                      disabled={!!record.archived}
+                      disabled={readOnly}
                     >
                       {t('actions.edit')}
                     </Button>
@@ -184,7 +209,7 @@ export function AdminEntryExpandedRow({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-gray-600">
                     {`${dayjs(mileage.date).format('DD.MM.YYYY')} - ${mileage.distance} km - `}
-                    {`${(mileage.distance * env.NEXT_PUBLIC_MILEAGE_REIMBURSEMENT_RATE).toFixed(2)} €`}
+                    {`${(mileage.distance * rateOf(mileage, mileageRate)).toFixed(2)} €`}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <AccountSelect
@@ -194,10 +219,11 @@ export function AdminEntryExpandedRow({
                         updateBookkeepingAccount({
                           id: mileage.id,
                           account: value,
-                          isMileage: true
+                          isMileage: true,
+                          locale
                         })
                       }
-                      disabled={!!record.archived}
+                      disabled={readOnly}
                       actionStatus={updateBookkeepingAccountStatus}
                       triggerClassName={accountSelectTriggerClass}
                       size="sm"
@@ -206,7 +232,7 @@ export function AdminEntryExpandedRow({
                       variant="secondary"
                       size="small"
                       onClick={() => setEditState(mileage)}
-                      disabled={!!record.archived}
+                      disabled={readOnly}
                     >
                       {t('actions.edit')}
                     </Button>
@@ -232,6 +258,57 @@ export function AdminEntryExpandedRow({
         <span className="text-nowrap">{record.id}</span>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <StatusLink entryId={record.id} label={t('table.status_link')} />
+        {inNocfo && nocfoDocumentsUrl && (
+          <a
+            href={`${nocfoDocumentsUrl}?id=${record.nocfoVoucherId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 underline hover:text-blue-800"
+          >
+            {t('table.nocfo_voucher')}
+          </a>
+        )}
+      </div>
+
+      {record.status === 'denied' && record.rejectionNote && (
+        <div className="mb-4">
+          <strong className="text-nowrap">{`${t('table.rejection_note')}: `}</strong>
+          <span className="wrap-anywhere whitespace-pre-line">{record.rejectionNote}</span>
+        </div>
+      )}
+
+      {record.incomesRegisterDate && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <strong className="text-nowrap">{`${t('table.incomes_register')}: `}</strong>
+          <span>{dayjs(record.incomesRegisterDate).format('DD.MM.YYYY')}</span>
+          <Button
+            variant="secondary"
+            size="small"
+            onClick={() => onClearIncomesRegisterMark(record.id)}
+            actionStatus={clearMarkStatus}
+          >
+            {t('actions.clear_mark')}
+          </Button>
+        </div>
+      )}
+
+      {/* Finds the entry of a payment on the bank statement */}
+      {(record.status === 'approved' || record.status === 'paid') && (
+        <div className="mb-4">
+          <strong className="text-nowrap">{`${t('table.reference')}: `}</strong>
+          <span className="text-nowrap">{referenceNumber(record.id)}</span>
+        </div>
+      )}
+
+      {nocfoEnabled && record.nocfoSyncError && (
+        <div role="alert" className="mb-4 text-red-700">
+          <strong className="text-nowrap">{`${t('table.nocfo_error')}: `}</strong>
+          <span>{record.nocfoSyncError}</span>
+        </div>
+      )}
+
       <div className="mt-4">
         <div className="flex gap-2">
           {record.status === 'submitted' && (
@@ -239,14 +316,19 @@ export function AdminEntryExpandedRow({
               <Button variant="secondary" onClick={() => onApprove([record.id])}>
                 {t('actions.approve')}
               </Button>
-              <Button
-                variant="secondary"
-                onClick={() => onDeny([record.id])}
-                actionStatus={denyStatus}
-              >
+              <Button variant="secondary" onClick={() => onDeny([record.id])}>
                 {t('actions.deny')}
               </Button>
             </>
+          )}
+          {needsSending && (
+            <Button
+              variant="secondary"
+              onClick={() => onSendToNocfo([record.id])}
+              actionStatus={sendStatus}
+            >
+              {t('actions.send_to_nocfo')}
+            </Button>
           )}
           {record.status === 'approved' && (
             <Button variant="secondary" onClick={() => onPay([record.id])}>

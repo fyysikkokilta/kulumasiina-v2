@@ -4,6 +4,8 @@ import { getLocale } from 'next-intl/server'
 
 import { getAdminEntries } from '@/data/getAdminEntries'
 import { env } from '@/lib/env'
+import { incomesRegisterPayer } from '@/lib/incomes-register'
+import { nocfoDocumentsUrl, nocfoEnabled } from '@/lib/nocfo'
 
 import { AdminEntryTable } from './AdminEntryTable'
 
@@ -16,5 +18,13 @@ export async function AdminContent() {
     .subtract(env.NEXT_PUBLIC_ARCHIVED_ENTRIES_AGE_LIMIT_DAYS, 'days')
     .toISOString()
 
-  return <AdminEntryTable entries={entries} oldArchivedCutoff={oldArchivedCutoff} />
+  return (
+    <AdminEntryTable
+      entries={entries}
+      oldArchivedCutoff={oldArchivedCutoff}
+      nocfoEnabled={nocfoEnabled()}
+      nocfoDocumentsUrl={nocfoDocumentsUrl()}
+      incomesRegisterEnabled={incomesRegisterPayer() !== null}
+    />
+  )
 }

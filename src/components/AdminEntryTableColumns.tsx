@@ -17,7 +17,6 @@ import { STATUS_COLORS } from '@/utils/admin-entry-utils'
 
 export interface AdminEntryTableColumnsParams {
   t: ReturnType<typeof useTranslations<'AdminEntryTable'>>
-  locale: string
   toggleExpand: (id: string) => void
   expandedIds: Partial<Record<string, boolean>>
   getStatusColor: (
@@ -44,20 +43,8 @@ export const toDateRangeFilter = (value: unknown): DateRangeValue =>
 export const toMultiSelectFilter = (value: unknown): Array<string> =>
   multiSelectFilterSchema.safeParse(value).data ?? []
 
-const openExportPage = (locale: string, apiUrl: string) => {
-  const href = `/${locale}/admin/export?apiUrl=${encodeURIComponent(apiUrl)}`
-  const exportWindow = window.open(href, '_blank')
-
-  if (exportWindow) {
-    exportWindow.opener = null
-  } else {
-    window.location.assign(href)
-  }
-}
-
 export function getAdminEntryTableColumns({
   t,
-  locale,
   toggleExpand,
   expandedIds,
   getStatusColor,
@@ -330,23 +317,19 @@ export function getAdminEntryTableColumns({
       cell: ({ row }) => (
         <div className="flex gap-2">
           <Button
-            type="button"
             variant="secondary"
             size="small"
-            onClick={() => openExportPage(locale, `/api/entry/${row.original.id}/pdf`)}
+            nativeButton={false}
+            render={
+              <a
+                href={`/api/entry/${row.original.id}/pdf`}
+                download
+                aria-label={t('actions.pdf')}
+              />
+            }
           >
             {t('actions.pdf')}
           </Button>
-          {(row.original.status === 'paid' || row.original.status === 'approved') && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="small"
-              onClick={() => openExportPage(locale, `/api/entry/${row.original.id}/csv`)}
-            >
-              {row.original.status === 'paid' ? t('actions.zip') : t('actions.csv')}
-            </Button>
-          )}
         </div>
       ),
       size: 140

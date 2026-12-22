@@ -20,7 +20,10 @@ export async function Header() {
         >
           <HeaderAuth />
         </Suspense>
-        <LanguageSwitcher />
+        {/* Reads the path, which is only known per request on the status page */}
+        <Suspense fallback={null}>
+          <LanguageSwitcher />
+        </Suspense>
       </div>
     </div>
   )

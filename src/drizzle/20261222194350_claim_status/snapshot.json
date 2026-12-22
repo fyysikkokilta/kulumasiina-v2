@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "509f2892-2686-4b7f-9541-65372d073581",
+  "prevIds": [
+    "9e7eab05-1d02-4132-892e-010b6273a593"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entry",
+        "rejection_note"
+      ],
+      "writes": [
+        "s|col|public.entry.rejection_note",
+        "n|col|public.entry.rejection_note",
+        "e|col|public.entry.rejection_note"
+      ],
+      "reads": [
+        "n|tbl|public.entry",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "entry",
+        "incomes_register_date"
+      ],
+      "writes": [
+        "s|col|public.entry.incomes_register_date",
+        "n|col|public.entry.incomes_register_date",
+        "e|col|public.entry.incomes_register_date"
+      ],
+      "reads": [
+        "n|tbl|public.entry",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entry",
+        "name": "rejection_note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "entry",
+        "name": "incomes_register_date",
+        "type": "timestamp",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -3,7 +3,9 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 
+import { getSettings } from '@/data/getSettings'
 import { db } from '@/db'
+import { entryRows } from '@/db/entry-rows'
 import {
   attachmentStorageErrorPayload,
   entryNotFoundErrorPayload,
@@ -40,14 +42,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext<'/api/
       where: {
         id: entryId
       },
-      with: {
-        items: {
-          with: {
-            attachments: true
-          }
-        },
-        mileages: true
-      }
+      with: entryRows
     })
 
     if (!entry) {
@@ -61,7 +56,7 @@ export async function GET(_request: NextRequest, { params }: RouteContext<'/api/
     }
 
     // Generate parts from entry data
-    const parts = await generatePartsFromEntry(entry)
+    const parts = await generatePartsFromEntry(entry, (await getSettings()).mileageRate)
 
     // Generate PDF
     const { filename, data } = await generateCombinedPDF(
@@ -76,7 +71,8 @@ export async function GET(_request: NextRequest, { params }: RouteContext<'/api/
       entry.approvalNote,
       entry.approvalDate ? new Date(entry.approvalDate) : null,
       entry.paidDate ? new Date(entry.paidDate) : null,
-      entry.rejectionDate ? new Date(entry.rejectionDate) : null
+      entry.rejectionDate ? new Date(entry.rejectionDate) : null,
+      entry.rejectionNote
     )
 
     return new NextResponse(Buffer.from(data), {
