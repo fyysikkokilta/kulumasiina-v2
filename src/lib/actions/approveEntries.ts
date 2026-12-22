@@ -1,15 +1,17 @@
 'use server'
 
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 
 import { db } from '@/db'
 import { entry } from '@/db/schema'
+import type { EntryWithItemsAndMileages } from '@/db/types'
 import { nocfoEnabled } from '@/lib/nocfo'
-import { sendVoucher } from '@/lib/nocfo-send'
+import { removeVoucher, sendVoucher } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
-import { forEachEntry, localeSchema } from './nocfoAction'
-import { ActionError, actionClient } from './safeActionClient'
+import { changeEntry, forEachEntry, localeSchema } from './nocfoAction'
+import type { Translate } from './nocfoAction'
+import { actionClient } from './safeActionClient'
 
 const ApproveEntriesSchema = z.object({
   ids: z.array(z.uuid()),
@@ -18,29 +20,35 @@ const ApproveEntriesSchema = z.object({
   locale: localeSchema
 })
 
+/** Books an entry just approved in NoCFO, as a purchase on credit owed to the claimant */
+async function book(e: EntryWithItemsAndMileages, t: Translate) {
+  const nocfoVoucherId = await sendVoucher(e).catch(async (error: unknown) => {
+    // Not booked, so not approved either
+    await db
+      .update(entry)
+      .set({ status: 'submitted', approvalDate: null, approvalNote: null })
+      .where(and(eq(entry.id, e.id), eq(entry.status, 'approved'), isNull(entry.nocfoVoucherId)))
+    throw error
+  })
+  await changeEntry(e, ['approved'], { nocfoVoucherId }, t).catch(async (error: unknown) => {
+    // Reset or paid by hand while NoCFO was being asked: the voucher belongs to nothing
+    await removeVoucher(nocfoVoucherId)
+    throw error
+  })
+}
+
 export const approveEntriesAction = actionClient
   .inputSchema(ApproveEntriesSchema)
   .use(isAuthorizedMiddleware)
   .action(async ({ parsedInput }) => {
     const { ids, date, approvalNote, locale } = parsedInput
     await forEachEntry(ids, locale, async (e, _voucherId, t) => {
-      // Checked here and in the update: the admin's table may be out of date
-      if (e.status !== 'submitted') {
-        throw new ActionError(t('not_submitted', { title: e.title }))
+      const approval = { status: 'approved' as const, approvalDate: date, approvalNote }
+      // Approved first, so that of two admins approving at once only one books a voucher
+      await changeEntry(e, ['submitted'], { ...approval, nocfoSyncError: null }, t)
+      if (nocfoEnabled()) {
+        await book({ ...e, ...approval }, t)
       }
-      const approved = { ...e, status: 'approved' as const, approvalDate: date, approvalNote }
-      // An approved entry is booked in NoCFO as a purchase on credit, owed to the claimant
-      const nocfoVoucherId = nocfoEnabled() ? await sendVoucher(approved) : e.nocfoVoucherId
-      await db
-        .update(entry)
-        .set({
-          status: 'approved',
-          approvalDate: date,
-          approvalNote,
-          nocfoVoucherId,
-          nocfoSyncError: null
-        })
-        .where(and(eq(entry.id, e.id), eq(entry.status, 'submitted')))
     })
 
     return { success: true }

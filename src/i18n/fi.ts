@@ -257,7 +257,7 @@ const fi = {
     not_configured: 'NoCFO-integraatiota ei ole otettu käyttöön',
     paid_in_nocfo:
       'Hakemus {title} merkitään maksetuksi, kun sen maksu on kohdistettu tositteeseen NoCFO:ssa',
-    not_submitted: 'Hakemus {title} on jo käsitelty, joten sitä ei voi hyväksyä',
+    status_changed: 'Hakemuksen {title} tila on muuttunut, joten toimintoa ei voi enää tehdä',
     locked_paid: 'Tosite on jo maksettu NoCFO:ssa. Poista ensin maksun kohdistus NoCFO:ssa.',
     nothing_to_pay: 'Hakemuksessa ei ole maksettavaa, joten NoCFO:hon ei ole kirjattavaa',
     missing_account:

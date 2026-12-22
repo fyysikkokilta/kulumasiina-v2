@@ -8,8 +8,8 @@ import { mileage } from '@/db/schema'
 import { nocfoEnabled } from '@/lib/nocfo'
 import { pushEntry } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
-import { forEachEntry, localeSchema } from './nocfoAction'
-import { actionClient, ActionError } from './safeActionClient'
+import { forEachEntry, localeSchema, requireEditable } from './nocfoAction'
+import { actionClient } from './safeActionClient'
 
 const MileageUpdateSchema = z.object({
   id: z.uuid(),
@@ -42,10 +42,7 @@ export const updateMileageAction = actionClient
       .where(eq(mileage.id, id))
 
     await forEachEntry(row ? [row.entryId] : [], parsedInput.locale, async (e, voucherId, t) => {
-      // A paid voucher is settled in the books, so the entry may not drift away from it
-      if (voucherId !== null && e.status === 'paid') {
-        throw new ActionError(t('locked_paid'))
-      }
+      requireEditable(e, voucherId, t)
       await db
         .update(mileage)
         .set({ description, date, route, distance, plateNo, account })

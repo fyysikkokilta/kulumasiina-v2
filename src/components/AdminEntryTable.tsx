@@ -128,8 +128,8 @@ export function AdminEntryTable({
     }
   )
   const { execute: archiveEntries, status: archiveStatus } = useAction(archiveEntriesAction, {
-    onSuccess: () => setSelectedRowKeys([]),
-    onError: () => {}
+    onSuccess: onDone,
+    onError
   })
   const { execute: resetEntries, status: resetStatus } = useAction(resetEntriesAction, {
     onSuccess: onDone,
@@ -201,12 +201,12 @@ export function AdminEntryTable({
     setModalEntryIds(getTargetIds(ids))
     setApproveModalVisible(true)
   }
-  const handleDeny = (ids?: Array<string>) => denyEntries({ ids: getTargetIds(ids) })
+  const handleDeny = (ids?: Array<string>) => denyEntries({ ids: getTargetIds(ids), locale })
   const handlePay = (ids?: Array<string>) => {
     setModalEntryIds(getTargetIds(ids))
     setPayModalVisible(true)
   }
-  const handleArchive = (ids?: Array<string>) => archiveEntries({ ids: getTargetIds(ids) })
+  const handleArchive = (ids?: Array<string>) => archiveEntries({ ids: getTargetIds(ids), locale })
   const handleReset = (ids?: Array<string>) => resetEntries({ ids: getTargetIds(ids), locale })
   const handleCopyClipboardText = () => {
     const lines = tableData

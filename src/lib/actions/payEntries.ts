@@ -1,12 +1,9 @@
 'use server'
 
-import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 
-import { db } from '@/db'
-import { entry } from '@/db/schema'
 import { isAuthorizedMiddleware } from './isAuthorized'
-import { forEachEntry, localeSchema } from './nocfoAction'
+import { changeEntry, forEachEntry, localeSchema } from './nocfoAction'
 import { actionClient, ActionError } from './safeActionClient'
 
 const PayEntriesSchema = z.object({
@@ -26,10 +23,7 @@ export const payEntriesAction = actionClient
       if (voucherId !== null) {
         throw new ActionError(t('paid_in_nocfo', { title: e.title }))
       }
-      await db
-        .update(entry)
-        .set({ status: 'paid', paidDate })
-        .where(and(eq(entry.id, e.id), eq(entry.status, 'approved')))
+      await changeEntry(e, ['approved'], { status: 'paid', paidDate }, t)
     })
 
     return { success: true }

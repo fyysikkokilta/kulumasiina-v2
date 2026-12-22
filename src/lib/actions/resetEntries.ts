@@ -1,13 +1,10 @@
 'use server'
 
-import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 
-import { db } from '@/db'
-import { entry } from '@/db/schema'
 import { removeVoucher } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
-import { forEachEntry, localeSchema } from './nocfoAction'
+import { changeEntry, forEachEntry, localeSchema, requireStatus } from './nocfoAction'
 import { actionClient } from './safeActionClient'
 
 const ChangeStatusSchema = z.object({
@@ -15,18 +12,23 @@ const ChangeStatusSchema = z.object({
   locale: localeSchema
 })
 
+const RESETTABLE = ['approved' as const, 'paid' as const, 'denied' as const]
+
 export const resetEntriesAction = actionClient
   .inputSchema(ChangeStatusSchema)
   .use(isAuthorizedMiddleware)
   .action(async ({ parsedInput }) => {
-    await forEachEntry(parsedInput.ids, parsedInput.locale, async (e, voucherId) => {
+    await forEachEntry(parsedInput.ids, parsedInput.locale, async (e, voucherId, t) => {
+      // Checked before the voucher is removed, and again by the change itself
+      requireStatus(e, RESETTABLE, t)
       // Only an approved entry has a voucher. A paid one must have its payment unlinked in NoCFO first.
       if (voucherId !== null) {
         await removeVoucher(voucherId)
       }
-      await db
-        .update(entry)
-        .set({
+      await changeEntry(
+        e,
+        RESETTABLE,
+        {
           status: 'submitted',
           approvalDate: null,
           approvalNote: null,
@@ -34,8 +36,9 @@ export const resetEntriesAction = actionClient
           rejectionDate: null,
           nocfoVoucherId: null,
           nocfoSyncError: null
-        })
-        .where(eq(entry.id, e.id))
+        },
+        t
+      )
     })
 
     return { success: true }

@@ -1,16 +1,14 @@
 'use server'
 
-import { inArray } from 'drizzle-orm'
-import { updateTag } from 'next/cache'
 import { z } from 'zod'
 
-import { db } from '@/db'
-import { entry } from '@/db/schema'
 import { isAuthorizedMiddleware } from './isAuthorized'
+import { changeEntry, forEachEntry, localeSchema } from './nocfoAction'
 import { actionClient } from './safeActionClient'
 
 const ChangeStatusSchema = z.object({
-  ids: z.array(z.uuid())
+  ids: z.array(z.uuid()),
+  locale: localeSchema
 })
 
 export const denyEntriesAction = actionClient
@@ -19,15 +17,9 @@ export const denyEntriesAction = actionClient
   .action(async ({ parsedInput }) => {
     const now = new Date()
 
-    await db
-      .update(entry)
-      .set({
-        status: 'denied',
-        rejectionDate: now
-      })
-      .where(inArray(entry.id, parsedInput.ids))
-
-    updateTag('admin-entries')
+    await forEachEntry(parsedInput.ids, parsedInput.locale, (e, _voucherId, t) =>
+      changeEntry(e, ['submitted'], { status: 'denied', rejectionDate: now }, t)
+    )
 
     return { success: true }
   })

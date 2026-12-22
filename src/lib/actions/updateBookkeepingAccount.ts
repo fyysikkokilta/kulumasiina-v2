@@ -8,8 +8,8 @@ import { item, mileage } from '@/db/schema'
 import { nocfoEnabled } from '@/lib/nocfo'
 import { pushEntry } from '@/lib/nocfo-send'
 import { isAuthorizedMiddleware } from './isAuthorized'
-import { forEachEntry, localeSchema } from './nocfoAction'
-import { actionClient, ActionError } from './safeActionClient'
+import { forEachEntry, localeSchema, requireEditable } from './nocfoAction'
+import { actionClient } from './safeActionClient'
 
 const BookkeepingAccountSchema = z.object({
   id: z.uuid(),
@@ -31,9 +31,7 @@ export const updateBookkeepingAccountAction = actionClient
       : await db.select({ entryId: item.entryId }).from(item).where(eq(item.id, id))
 
     await forEachEntry(row ? [row.entryId] : [], parsedInput.locale, async (e, voucherId, t) => {
-      if (voucherId !== null && e.status === 'paid') {
-        throw new ActionError(t('locked_paid'))
-      }
+      requireEditable(e, voucherId, t)
       await (isMileage
         ? db.update(mileage).set({ account }).where(eq(mileage.id, id))
         : db.update(item).set({ account }).where(eq(item.id, id)))

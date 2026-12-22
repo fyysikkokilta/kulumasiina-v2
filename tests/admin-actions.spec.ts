@@ -174,7 +174,11 @@ test.describe('admin actions', () => {
     await fetch(`${NOCFO}/__fail?on=true`, { method: 'POST' })
     const modal = await fillApproval(page)
     await expect(modal.getByRole('alert')).toContainText('NoCFO request failed')
-    expect((await entryRow(testEntryIds.submitted)).status).toBe('submitted')
+    expect(await entryRow(testEntryIds.submitted)).toMatchObject({
+      status: 'submitted',
+      approvalDate: null,
+      approvalNote: null
+    })
     await fetch(`${NOCFO}/__fail?on=false`, { method: 'POST' })
     expect(await fetchFakeNocfoVouchers(NOCFO)).toHaveLength(0)
   })
@@ -391,6 +395,75 @@ test.describe('admin actions', () => {
     // 100 km at the 0.50 €/km saved on the mileage
     expect(xml).toContain('<Amount>50.00</Amount>')
     expect(xml).toContain('<Kilometers>100</Kilometers>')
+  })
+
+  // The page was loaded before another admin changed the entry, so it still offers the old buttons
+  const STALE = 'The status of the entry has changed'
+
+  test('an entry approved meanwhile cannot be denied', async ({ page }) => {
+    await ensureRowExpanded(rowById(page, testEntryIds.submitted))
+    await db.update(entry).set({ status: 'approved' }).where(eq(entry.id, testEntryIds.submitted))
+    await page.getByRole('button', { name: 'Deny' }).first().click()
+    await expect(page.getByText(STALE)).toBeVisible()
+    expect((await entryRow(testEntryIds.submitted)).status).toBe('approved')
+  })
+
+  test('an entry reset meanwhile cannot be paid', async ({ page }) => {
+    await ensureRowExpanded(rowById(page, testEntryIds.approved))
+    await db.update(entry).set({ status: 'submitted' }).where(eq(entry.id, testEntryIds.approved))
+    await page.getByRole('button', { name: 'Pay' }).first().click()
+    const modal = page.getByRole('dialog')
+    await modal.getByLabel('Payment Date').fill('2025-01-15')
+    await modal.getByRole('button', { name: 'Mark as Paid' }).click()
+    await expect(modal.getByText(STALE)).toBeVisible()
+    expect((await entryRow(testEntryIds.approved)).status).toBe('submitted')
+  })
+
+  test('an entry reset meanwhile cannot be archived', async ({ page }) => {
+    await ensureRowExpanded(rowById(page, testEntryIds.paid))
+    await db.update(entry).set({ status: 'approved' }).where(eq(entry.id, testEntryIds.paid))
+    await page.getByRole('button', { name: 'Archive', exact: true }).first().click()
+    await expect(page.getByText(STALE)).toBeVisible()
+    expect((await entryRow(testEntryIds.paid)).archived).toBe(false)
+  })
+
+  test('an entry archived meanwhile cannot be reset, and keeps its voucher', async ({ page }) => {
+    const { row, voucherId } = await approveSubmitted(page)
+    await ensureRowExpanded(row)
+    await db.update(entry).set({ archived: true }).where(eq(entry.id, testEntryIds.submitted))
+    await page.getByRole('button', { name: 'Reset' }).first().click()
+    await expect(page.getByText(STALE)).toBeVisible()
+    expect((await entryRow(testEntryIds.submitted)).status).toBe('approved')
+    expect(await fetchFakeNocfoVouchers(NOCFO)).toMatchObject([{ id: voucherId }])
+  })
+
+  test('an entry archived meanwhile cannot be edited', async ({ page }) => {
+    await ensureRowExpanded(rowById(page, testEntryIds.submitted))
+    await page.getByRole('button', { name: 'Edit' }).first().click()
+    const modal = page.getByRole('dialog')
+    await modal.getByLabel('Description').fill('Changed too late')
+    await db.update(entry).set({ archived: true }).where(eq(entry.id, testEntryIds.submitted))
+    await modal.getByRole('button', { name: 'OK' }).click()
+    await expect(page.getByText(STALE)).toBeVisible()
+    const [row] = await db.select().from(item).where(eq(item.id, testItemIds.submitted))
+    expect(row.description).toBe('Submitted item')
+  })
+
+  test('two admins approving at once book one voucher', async ({ page, context }) => {
+    const other = await context.newPage()
+    await gotoAdmin(other)
+    const modals = await Promise.all([fillApproval(page), fillApproval(other)])
+    await expect
+      .poll(
+        async () => (await Promise.all(modals.map((m) => m.isVisible()))).filter(Boolean).length
+      )
+      .toBe(1)
+    const [voucher, ...extra] = await fetchFakeNocfoVouchers(NOCFO)
+    expect(extra).toEqual([])
+    expect(await entryRow(testEntryIds.submitted)).toMatchObject({
+      status: 'approved',
+      nocfoVoucherId: voucher.id
+    })
   })
 
   test('can reset a denied entry', async ({ page }) => {
