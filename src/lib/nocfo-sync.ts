@@ -7,6 +7,7 @@ import { getVoucher, linkSuggestedPayment } from '@/lib/nocfo'
 import type { NocfoVoucher } from '@/lib/nocfo'
 import { replaceVoucherPdf } from '@/lib/nocfo-send'
 
+const SYNC_LIMIT_MS = 20_000
 const MISSING_VOUCHER = 'The NoCFO voucher no longer exists'
 
 type Change = Partial<typeof entry.$inferInsert>
@@ -67,26 +68,40 @@ async function syncEntry(e: EntryWithItemsAndMileages, voucherId: number): Promi
   return false
 }
 
+/** NoCFO itself did not answer, as opposed to refusing one voucher */
+const isUnreachable = (error: unknown) =>
+  error instanceof TypeError || (error instanceof DOMException && error.name === 'TimeoutError')
+
 /**
  * Copies onto the entries whether the payment of their voucher is linked in NoCFO.
- * Returns how many entries changed.
+ * Returns how many entries changed. An admin's next click waits for this, so it gives up
+ * when NoCFO does not answer or when time is up.
  */
 export async function syncFromNocfo(): Promise<number> {
-  // ponytail: one request per unarchived entry with a voucher. Use the voucher
-  // list with a date filter instead if this ever gets slow.
+  // ponytail: one request per unarchived entry with a voucher, and what does not fit in
+  // the time is left for the next sync. Use the voucher list with a date filter if
+  // paid entries at the end ever stay out of date.
+  const stopAt = Date.now() + SYNC_LIMIT_MS
   const entries = await db.query.entry.findMany({
-    where: { nocfoVoucherId: { isNotNull: true } },
+    where: { nocfoVoucherId: { isNotNull: true }, archived: false },
     with: { items: { with: { attachments: true } }, mileages: true }
   })
+  // The ones waiting for their payment come first
+  const waiting = entries.filter((e) => e.status === 'approved')
+  const others = entries.filter((e) => e.status !== 'approved')
   let changed = 0
-  for (const e of entries) {
-    if (e.nocfoVoucherId !== null && !e.archived) {
-      // One broken voucher must not stop the others from syncing
-      const didChange = await syncEntry(e, e.nocfoVoucherId).catch((error: unknown) => {
-        console.error('Failed to sync entry from NoCFO', e.id, error)
-        return false
-      })
-      changed += didChange ? 1 : 0
+  for (const e of [...waiting, ...others]) {
+    if (e.nocfoVoucherId === null || Date.now() > stopAt) {
+      break
+    }
+    try {
+      changed += (await syncEntry(e, e.nocfoVoucherId)) ? 1 : 0
+    } catch (error) {
+      console.error('Failed to sync entry from NoCFO', e.id, error)
+      // One broken voucher must not stop the others from syncing, but an outage must
+      if (isUnreachable(error)) {
+        break
+      }
     }
   }
   return changed

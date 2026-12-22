@@ -16,6 +16,10 @@ export class NocfoError extends Error {
 
 const NOT_FOUND = 404
 const TIMEOUT_MS = 30_000
+// Reads are quick; people wait for them
+const READ_TIMEOUT_MS = 10_000
+// Every page, also the public form, waits for the settings
+const SETTINGS_TIMEOUT_MS = 5000
 const PAGE_SIZE = 200
 // VAT code 3 is "tax-free": a reimbursement is booked at the gross amount of the receipts
 const VAT_CODE_TAX_FREE = 3
@@ -73,7 +77,7 @@ export type NewNocfoVoucher = {
 /** The integration is on once a token and a business are configured */
 export const nocfoEnabled = () => Boolean(env.NOCFO_API_TOKEN && env.NOCFO_BUSINESS_SLUG)
 
-async function send(path: string, init: RequestInit = {}): Promise<Response> {
+async function send(path: string, init: RequestInit = {}, timeout = TIMEOUT_MS): Promise<Response> {
   if (!env.NOCFO_API_TOKEN || !env.NOCFO_BUSINESS_SLUG) {
     throw new Error('NoCFO is not configured')
   }
@@ -81,15 +85,15 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   const url = `${base}/v1/business/${encodeURIComponent(env.NOCFO_BUSINESS_SLUG)}/${path}`
   const headers = new Headers(init.headers)
   headers.set('Authorization', `Token ${env.NOCFO_API_TOKEN}`)
-  const res = await fetch(url, { ...init, headers, signal: AbortSignal.timeout(TIMEOUT_MS) })
+  const res = await fetch(url, { ...init, headers, signal: AbortSignal.timeout(timeout) })
   if (!res.ok) {
     throw new NocfoError(res.status, await res.text())
   }
   return res
 }
 
-const get = async <T extends z.ZodType>(path: string, schema: T) =>
-  schema.parse(await (await send(path)).json())
+const get = async <T extends z.ZodType>(path: string, schema: T, timeout = READ_TIMEOUT_MS) =>
+  schema.parse(await (await send(path, {}, timeout)).json())
 
 const post = async (path: string, body: object) =>
   idSchema.parse(
@@ -114,7 +118,8 @@ export async function listAccounts(): Promise<Array<NocfoAccount>> {
   for (let pageNo = 1; ; pageNo += 1) {
     const { results, next } = await get(
       `account/?is_shown=true&page_size=${PAGE_SIZE}&page=${pageNo}`,
-      page(accountSchema)
+      page(accountSchema),
+      SETTINGS_TIMEOUT_MS
     )
     all.push(...results)
     if (!next || results.length === 0) {
@@ -139,7 +144,7 @@ export async function payablesAccountId(): Promise<number | null> {
 
 /** Euros per kilometre for a car today: the company's own rate, else the tax-free one */
 export async function carMileageRate(): Promise<number> {
-  const { rates } = await get('expense_claims/rates/', ratesSchema)
+  const { rates } = await get('expense_claims/rates/', ratesSchema, SETTINGS_TIMEOUT_MS)
   const car = rates.find((rate) => rate.rate_type === CAR_RATE)
   if (!car) {
     throw new Error('NoCFO has no car mileage rate')
