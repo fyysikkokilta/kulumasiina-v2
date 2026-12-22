@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm'
 
 import { db } from '@/db'
 import { entry, item, mileage } from '@/db/schema'
+import { referenceNumber } from '@/utils/bank-barcode'
 
 import { loginAdmin } from './utils/admin-login'
 import {
@@ -218,6 +219,11 @@ test.describe('admin actions', () => {
     const downloading = page.waitForEvent('download')
     await rowById(page, testEntryIds.paid).getByText('PDF', { exact: true }).click()
     expect((await downloading).suggestedFilename()).toMatch(/\.pdf$/)
+  })
+
+  test('a paid entry shows the reference of its barcode', async ({ page }) => {
+    await ensureRowExpanded(rowById(page, testEntryIds.paid))
+    await expect(page.getByText(referenceNumber(testEntryIds.paid))).toBeVisible()
   })
 
   test('an approved entry shows a bank barcode for paying it', async ({ page }) => {

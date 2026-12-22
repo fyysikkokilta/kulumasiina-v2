@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 
+import { referenceNumber } from '@/utils/bank-barcode'
+
 import { getAdminCookieHeader } from './utils/admin-login'
 import { seedTestData } from './utils/seed'
 import { testAttachmentIds, testEntryIds } from './utils/test-data'
@@ -38,7 +40,10 @@ test('only the pdf of an approved entry has a bank barcode', async ({ request })
   }
   // Version 4, the IBAN, 20.00 €, a reference and no due date
   expect(await pdfText(testEntryIds.approved)).toMatch(/42112345600000785000020000{3}\d{20}0{6}/)
-  expect(await pdfText(testEntryIds.paid)).not.toContain('viivakoodi')
+  // A paid one keeps the reference, for finding it from the bank statement
+  const paid = await pdfText(testEntryIds.paid)
+  expect(paid).toContain(referenceNumber(testEntryIds.paid))
+  expect(paid).not.toContain('pankkiviivakoodi')
 })
 
 test('attachment api requires auth for existing file', async ({ request }) => {

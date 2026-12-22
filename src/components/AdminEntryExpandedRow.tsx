@@ -5,6 +5,7 @@ import type { HookActionStatus } from 'next-safe-action/hooks'
 
 import { AccountSelect, accountSelectTriggerClass } from '@/components/AccountSelect'
 import { useSettings } from '@/components/SettingsProvider'
+import { referenceNumber } from '@/utils/bank-barcode'
 import { rateOf } from '@/utils/entry-total-utils'
 import { Button } from '@/components/ui/Button'
 import { Tag } from '@/components/ui/Tag'
@@ -251,6 +252,14 @@ export function AdminEntryExpandedRow({
         <strong className="text-nowrap">{`${t('table.id')}: `}</strong>
         <span className="text-nowrap">{record.id}</span>
       </div>
+
+      {/* Finds the entry of a payment on the bank statement */}
+      {(record.status === 'approved' || record.status === 'paid') && (
+        <div className="mb-4">
+          <strong className="text-nowrap">{`${t('table.reference')}: `}</strong>
+          <span className="text-nowrap">{referenceNumber(record.id)}</span>
+        </div>
+      )}
 
       {nocfoEnabled && record.nocfoSyncError && (
         <div role="alert" className="mb-4 text-red-700">

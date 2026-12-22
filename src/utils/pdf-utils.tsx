@@ -378,6 +378,7 @@ const ExpensePDF = ({
                   {`Hyväksytty (${formatDateInFinnishTimezone(approvalDate)}), peruste: ${approvalNote}`}
                 </Text>
                 <Text>{`Maksettu (${formatDateInFinnishTimezone(paidDate)})`}</Text>
+                <Text>{`Viivakoodin viitenumero: ${referenceNumber(entryId)}`}</Text>
               </React.Fragment>
             )}
             {status === 'submitted' && (

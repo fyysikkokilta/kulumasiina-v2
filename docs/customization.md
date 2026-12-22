@@ -47,7 +47,7 @@ Every approved entry is booked in NoCFO as a purchase on credit: a voucher that 
 
 Payment links made in NoCFO arrive when an admin opens the admin page or presses **Sync from NoCFO**, or through a webhook. The sync also makes the link itself when NoCFO suggests exactly one sure payment for a voucher (same contact, same amount, close in date), so after paying in the bank nothing more needs doing.
 
-**Pay** on an approved entry shows what to pay: the payee, the sum and a Finnish bank barcode, as an image for the bank app and as digits to paste as a virtual barcode. A barcode cannot carry a message, so it uses a reference number made up from the entry id. It works for Finnish IBANs only. The PDF of an approved entry has the same barcode; once the entry is paid, its PDF no longer does.
+**Pay** on an approved entry shows what to pay: the payee, the sum and a Finnish bank barcode, as an image for the bank app and as digits to paste as a virtual barcode. A barcode cannot carry a message, so it uses a reference number made up from the entry id. It works for Finnish IBANs only. The PDF of an approved entry has the same barcode; once the entry is paid, its PDF only keeps the reference number. The opened entry shows the reference too, for finding the entry of a payment on the bank statement. It is the barcode's reference: a payment typed in by hand may carry another one or none.
 
 Set these up on the NoCFO side:
 

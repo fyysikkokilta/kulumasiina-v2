@@ -162,6 +162,7 @@ const en = {
       route: 'Route',
       plate_number: 'Plate Number',
       select: 'Select...',
+      reference: 'Barcode reference',
       nocfo_error: 'Not in NoCFO'
     },
     table_pagination: {

@@ -161,6 +161,7 @@ const fi = {
       route: 'Reitti',
       plate_number: 'Rekisterinumero',
       select: 'Valitse...',
+      reference: 'Viivakoodin viitenumero',
       nocfo_error: 'Ei viety NoCFO:hon'
     },
     table_pagination: {
