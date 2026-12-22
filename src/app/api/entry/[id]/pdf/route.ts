@@ -77,7 +77,8 @@ export async function GET(_request: NextRequest, { params }: RouteContext<'/api/
       entry.approvalNote,
       entry.approvalDate ? new Date(entry.approvalDate) : null,
       entry.paidDate ? new Date(entry.paidDate) : null,
-      entry.rejectionDate ? new Date(entry.rejectionDate) : null
+      entry.rejectionDate ? new Date(entry.rejectionDate) : null,
+      entry.rejectionNote
     )
 
     return new NextResponse(Buffer.from(data), {

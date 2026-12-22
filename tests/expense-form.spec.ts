@@ -130,6 +130,51 @@ test('shows success screen after valid submission', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Success!' })).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('button', { name: 'Submit Another' })).toBeVisible()
+
+  await page.getByRole('link', { name: 'Track your claim' }).click()
+  await expect(page.getByRole('heading', { name: 'Conference expenses' })).toBeVisible()
+  await expect(page.getByText('waiting for approval')).toBeVisible()
+  await expect(page.getByText('5.00 €')).toBeVisible()
+  // Anyone with the link can see the page, so it must not tell who the payee is
+  const html = await page.content()
+  for (const secret of ['Test Payee', 'test@example.com', '0000 0785', '020202A0202']) {
+    expect(html).not.toContain(secret)
+  }
+  await page.getByRole('button', { name: 'FI' }).click()
+  await expect(page.getByText('odottaa käsittelyä')).toBeVisible()
+})
+
+test('a status link of no claim says so', async ({ page }) => {
+  for (const id of ['not-an-id', '00000000-0000-4000-8000-000000000000']) {
+    await page.goto(`/en/status/${id}`)
+    await expect(page.getByText('This claim was not found')).toBeVisible()
+  }
+})
+
+test('the payee details are remembered only when asked to', async ({ page }) => {
+  const saved = () => page.evaluate(() => localStorage.getItem('kulumasiina-payee'))
+  const submit = async () => {
+    await page.getByRole('button', { name: 'Submit' }).click()
+    await expect(page.getByRole('heading', { name: 'Success!' })).toBeVisible({ timeout: 15_000 })
+  }
+  await addMinimalMileageAndFillCommon(page, { name: 'Remembered Payee', govId: '020202A0202' })
+  await submit()
+  expect(await saved()).toBeNull()
+
+  await page.getByRole('button', { name: 'Submit Another' }).click()
+  await page.getByLabel('Save the details').check()
+  await addMinimalMileageAndFillCommon(page, { name: 'Remembered Payee', govId: '020202A0202' })
+  await submit()
+  expect(await saved()).not.toContain('020202A0202')
+
+  await page.goto('/en')
+  await expect(page.getByLabel('Payee Name')).toHaveValue('Remembered Payee')
+  await expect(page.getByLabel('Contact Information')).toHaveValue('test@example.com')
+  await expect(page.getByLabel('IBAN')).toHaveValue('FI21 1234 5600 0007 85')
+  await page.getByLabel('Save the details').uncheck()
+  await addMinimalMileageAndFillCommon(page, { govId: '020202A0202' })
+  await submit()
+  expect(await saved()).toBeNull()
 })
 
 test('submitting an expense and a mileage creates two entries', async ({ page }) => {
@@ -151,6 +196,8 @@ test('submitting an expense and a mileage creates two entries', async ({ page })
   await addMinimalMileageAndFillCommon(page, { name: payeeName, govId: '020202A0202' })
   await page.getByRole('button', { name: 'Submit' }).click()
   await expect(page.getByRole('heading', { name: 'Success!' })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('link', { name: 'Track your expenses' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Track your mileage' })).toBeVisible()
 
   const entries = await db.query.entry.findMany({
     where: { name: payeeName },

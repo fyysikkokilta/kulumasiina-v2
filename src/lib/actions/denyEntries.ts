@@ -8,18 +8,20 @@ import { isAuthorizedMiddleware } from './isAuthorized'
 import { changeEntry, forEachEntry, localeSchema, requireStatus } from './nocfoAction'
 import { actionClient } from './safeActionClient'
 
-const ChangeStatusSchema = z.object({
+const DenyEntriesSchema = z.object({
   ids: z.array(z.uuid()),
+  rejectionNote: z.string().trim().min(1).max(500),
   locale: localeSchema
 })
 
 export const denyEntriesAction = actionClient
-  .inputSchema(ChangeStatusSchema)
+  .inputSchema(DenyEntriesSchema)
   .use(isAuthorizedMiddleware)
   .action(async ({ parsedInput }) => {
+    const { ids, locale, rejectionNote } = parsedInput
     const now = new Date()
 
-    await forEachEntry(parsedInput.ids, parsedInput.locale, async (e, _voucherId, t) => {
+    await forEachEntry(ids, locale, async (e, _voucherId, t) => {
       requireStatus(e, ['submitted'], t)
       // An approval that failed midway may have left a voucher behind
       if (nocfoEnabled() && e.nocfoSyncError !== null) {
@@ -28,7 +30,7 @@ export const denyEntriesAction = actionClient
       await changeEntry(
         e,
         ['submitted'],
-        { status: 'denied', rejectionDate: now, nocfoSyncError: null },
+        { status: 'denied', rejectionDate: now, rejectionNote, nocfoSyncError: null },
         t
       )
     })

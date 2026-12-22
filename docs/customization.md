@@ -49,6 +49,8 @@ Payment links made in NoCFO arrive when an admin opens the admin page or presses
 
 **Pay** on an approved entry shows what to pay: the payee, the sum and a Finnish bank barcode, as an image for the bank app and as digits to paste as a virtual barcode. A barcode cannot carry a message, so it uses a reference number made up from the entry id. It works for Finnish IBANs only. The PDF of an approved entry has the same barcode; once the entry is paid, its PDF only keeps the reference number. The opened entry shows the reference too, for finding the entry of a payment on the bank statement. It is the barcode's reference: a payment typed in by hand may carry another one or none.
 
+An entry with a voucher links to it (**Open voucher in NoCFO**). The address follows how NoCFO's web app builds its own links, with `api` in the host of `NOCFO_API_URL` replaced by `app`; NoCFO does not document it.
+
 Set these up on the NoCFO side:
 
 - **An API token** for the business, in `NOCFO_API_TOKEN`.
@@ -76,6 +78,10 @@ What is sent:
 | Entry PDF with receipts     | Attachment                                                           |
 
 Items whose receipts sum to zero are left out. The entry id in the description is how Kulumasiina finds a voucher again.
+
+## Claim status page
+
+After submitting, the claimant gets a private link (`/status/<entry id>`) that shows the title, sum, status, dates and, for a denied claim, the reason the admin gave. It needs no login, so it leaves out the name, contact, IBAN and personal identity code. The opened entry in the admin table has the same link. It stops working when the entry is removed.
 
 ## Translations
 
@@ -113,5 +119,6 @@ Mileage allowances must be reported to the Finnish Incomes Register (tulorekiste
 - One file per payment day: a file can hold only one payment date.
 - One report per entry: the payee's personal identity code, the sum of the entry's mileages and the kilometres.
 - The report reference is the entry id, so the register refuses the same entry a second time.
+- Downloading the file marks its entries, and a marked entry is not put in another file. If the register refused the file, press **Clear mark** in the opened entry and make a new one. **Select unreported mileage** selects the paid entries with mileages that have no mark and are not archived, so report before archiving.
 - The income type is always `311`, the tax-exempt kilometre allowance, with the kilometres.
 - Items and receipts are not reported: reimbursed costs are not income.

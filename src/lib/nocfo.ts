@@ -77,6 +77,15 @@ export type NewNocfoVoucher = {
 /** The integration is on once a token and a business are configured */
 export const nocfoEnabled = () => Boolean(env.NOCFO_API_TOKEN && env.NOCFO_BUSINESS_SLUG)
 
+/**
+ * The voucher list of NoCFO's web app; `?id=` opens a voucher in it. Not in NoCFO's docs:
+ * it follows how the app builds its own links.
+ */
+export const nocfoDocumentsUrl = () =>
+  nocfoEnabled()
+    ? `${new URL(env.NOCFO_API_URL).origin.replace('//api', '//app')}/${env.NOCFO_BUSINESS_SLUG}/documents`
+    : null
+
 async function send(path: string, init: RequestInit = {}, timeout = TIMEOUT_MS): Promise<Response> {
   if (!env.NOCFO_API_TOKEN || !env.NOCFO_BUSINESS_SLUG) {
     throw new Error('NoCFO is not configured')

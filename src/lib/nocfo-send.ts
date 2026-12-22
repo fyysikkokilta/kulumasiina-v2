@@ -100,7 +100,8 @@ async function voucherPdf(e: EntryWithItemsAndMileages, currentRate: number) {
     e.approvalNote,
     e.approvalDate,
     e.paidDate,
-    e.rejectionDate
+    e.rejectionDate,
+    e.rejectionNote
   )
   return { name: filename, type: 'application/pdf', data }
 }

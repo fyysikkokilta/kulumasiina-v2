@@ -5,7 +5,7 @@ import { getLocale } from 'next-intl/server'
 import { getAdminEntries } from '@/data/getAdminEntries'
 import { env } from '@/lib/env'
 import { incomesRegisterPayer } from '@/lib/incomes-register'
-import { nocfoEnabled } from '@/lib/nocfo'
+import { nocfoDocumentsUrl, nocfoEnabled } from '@/lib/nocfo'
 
 import { AdminEntryTable } from './AdminEntryTable'
 
@@ -23,6 +23,7 @@ export async function AdminContent() {
       entries={entries}
       oldArchivedCutoff={oldArchivedCutoff}
       nocfoEnabled={nocfoEnabled()}
+      nocfoDocumentsUrl={nocfoDocumentsUrl()}
       incomesRegisterEnabled={incomesRegisterPayer() !== null}
     />
   )

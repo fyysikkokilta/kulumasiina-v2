@@ -23,8 +23,10 @@ const entry: EntryWithItemsAndMileages = {
   approvalNote: null,
   paidDate: null,
   rejectionDate: null,
+  rejectionNote: null,
   nocfoVoucherId: null,
   nocfoSyncError: null,
+  incomesRegisterDate: null,
   archived: false,
   items: [
     {

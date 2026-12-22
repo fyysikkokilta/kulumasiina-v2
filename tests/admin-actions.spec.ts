@@ -59,6 +59,14 @@ const fillApproval = async (page: Page) => {
   return modal
 }
 
+/** Fills in the reason of the deny dialog, which the page has just opened */
+const fillDenial = async (page: Page) => {
+  const modal = page.getByRole('dialog')
+  await modal.getByLabel('Reason').fill('The receipt is missing')
+  await modal.getByRole('button', { name: 'Deny' }).click()
+  return modal
+}
+
 /** Approves the seeded submitted entry, which books it in the fake NoCFO as a voucher */
 const approveSubmitted = async (page: Page) => {
   await expect(await fillApproval(page)).toBeHidden()
@@ -100,9 +108,16 @@ test.describe('admin actions', () => {
     const submittedRow = rowById(page, testEntryIds.submittedSecond)
     await ensureRowExpanded(submittedRow)
     await page.getByRole('button', { name: 'Deny' }).first().click()
+    await expect(await fillDenial(page)).toBeHidden()
 
     await ensureRowExpanded(submittedRow)
     await expect(statusTag(submittedRow, 'DENIED')).toBeVisible()
+    await expect(page.getByText('The receipt is missing')).toBeVisible()
+
+    // The claimant sees the reason behind the status link
+    await page.goto(`/en/status/${testEntryIds.submittedSecond}`)
+    await expect(page.getByText('Your claim was denied')).toBeVisible()
+    await expect(page.getByText('The receipt is missing')).toBeVisible()
   })
 
   test('can pay an approved entry', async ({ page }) => {
@@ -136,6 +151,23 @@ test.describe('admin actions', () => {
     ])
     await ensureRowExpanded(row)
     await expect(page.getByRole('button', { name: 'Send to NoCFO' })).toBeHidden()
+    await expect(page.getByRole('link', { name: 'Open voucher in NoCFO' })).toHaveAttribute(
+      'href',
+      `${NOCFO}/test-guild/documents?id=${voucherId}`
+    )
+  })
+
+  test('a search finds an entry by sum or reference, whatever the filters', async ({ page }) => {
+    await applyStatusFilter(page, 'Submitted')
+    const paidRow = rowById(page, testEntryIds.paid)
+    await expect(paidRow).toBeHidden()
+    for (const query of ['30,00', referenceNumber(testEntryIds.paid)]) {
+      await page.getByRole('searchbox').fill(query)
+      await expect(paidRow).toBeVisible()
+      await expect(page.locator('tr[data-row-key]')).toHaveCount(1)
+    }
+    await page.getByRole('searchbox').fill('')
+    await expect(paidRow).toBeHidden()
   })
 
   test('a mileage is booked to its own account at its rate', async ({ page }) => {
@@ -204,6 +236,7 @@ test.describe('admin actions', () => {
     await syncFromNocfo(page)
     await ensureRowExpanded(row)
     await page.getByRole('button', { name: 'Deny' }).first().click()
+    await fillDenial(page)
     await expect(statusTag(row, 'DENIED')).toBeVisible()
     expect(await fetchFakeNocfoVouchers(NOCFO)).toHaveLength(0)
   })
@@ -456,7 +489,7 @@ test.describe('admin actions', () => {
     // The table data is cached; a sync refreshes it after the direct database change
     await syncFromNocfo(page)
     await expect(rowById(page, testEntryIds.paid)).toContainText('80.00')
-    await selectRow(rowById(page, testEntryIds.paid))
+    await page.getByRole('button', { name: 'Select unreported mileage (1)' }).click()
     const downloading = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Incomes Register file' }).click()
     const file = await downloading
@@ -468,6 +501,18 @@ test.describe('admin actions', () => {
     // 100 km at the 0.50 €/km saved on the mileage
     expect(xml).toContain('<Amount>50.00</Amount>')
     expect(xml).toContain('<Kilometers>100</Kilometers>')
+
+    // Reported once, it is not offered again until the mark is cleared
+    const row = rowById(page, testEntryIds.paid)
+    await ensureRowExpanded(row)
+    await expect(page.getByText('Incomes Register file downloaded')).toBeVisible()
+    await expect(page.getByRole('button', { name: /unreported/ })).toBeHidden()
+    await selectRow(row)
+    await expect(page.getByRole('button', { name: 'Archive Selected' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Incomes Register file' })).toBeHidden()
+    await page.getByRole('button', { name: 'Clear mark' }).click()
+    await expect(page.getByRole('button', { name: 'Select unreported mileage (1)' })).toBeVisible()
+    expect((await entryRow(testEntryIds.paid)).incomesRegisterDate).toBeNull()
   })
 
   // The page was loaded before another admin changed the entry, so it still offers the old buttons
@@ -477,7 +522,7 @@ test.describe('admin actions', () => {
     await ensureRowExpanded(rowById(page, testEntryIds.submitted))
     await db.update(entry).set({ status: 'approved' }).where(eq(entry.id, testEntryIds.submitted))
     await page.getByRole('button', { name: 'Deny' }).first().click()
-    await expect(page.getByText(STALE)).toBeVisible()
+    await expect((await fillDenial(page)).getByText(STALE)).toBeVisible()
     expect((await entryRow(testEntryIds.submitted)).status).toBe('approved')
   })
 

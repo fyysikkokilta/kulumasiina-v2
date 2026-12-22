@@ -12,6 +12,7 @@ const fi = {
     payee_contact_placeholder: 'Telegram / Sähköposti / Puhelinnumero',
     iban: 'IBAN',
     iban_placeholder: 'FI12 3456 7890 1234 56',
+    remember_payee: 'Tallenna yllä olevat tiedot tähän selaimeen',
     claim_title: 'Kulukorvauksen otsikko',
     claim_title_placeholder: '(tapahtuma) kulut ja matkat',
     personal_id_code: 'Henkilötunnus',
@@ -118,6 +119,11 @@ const fi = {
   },
   FormResult: {
     success: {
+      status_link_note:
+        'Tallenna linkki, niin voit seurata hakemuksesi käsittelyä. Kaikki, joilla on linkki, näkevät hakemuksen otsikon, summan ja tilan.',
+      status_link: 'Seuraa hakemusta',
+      status_link_expenses: 'Seuraa kuluhakemusta',
+      status_link_mileages: 'Seuraa matkahakemusta',
       title: 'Onnistui!',
       sub_title: 'Kulukorvaushakemus on lähetetty onnistuneesti.',
       send_another: 'Lähetä toinen'
@@ -141,6 +147,7 @@ const fi = {
     other_language: 'EN'
   },
   AdminEntryTable: {
+    search: 'Hae viitenumerolla tai summalla',
     table: {
       archived: 'Arkistoitu',
       id: 'ID',
@@ -162,6 +169,10 @@ const fi = {
       plate_number: 'Rekisterinumero',
       select: 'Valitse...',
       reference: 'Viivakoodin viitenumero',
+      status_link: 'Seurantasivu',
+      nocfo_voucher: 'Avaa tosite NoCFO:ssa',
+      rejection_note: 'Hylkäyksen syy',
+      incomes_register: 'Tulorekisteritiedosto ladattu',
       nocfo_error: 'Ei viety NoCFO:hon'
     },
     table_pagination: {
@@ -210,6 +221,7 @@ const fi = {
       pay: 'Merkitse maksetuiksi',
       reset: 'Nollaa',
       archive: 'Arkistoi',
+      clear_mark: 'Poista merkintä',
       send_to_nocfo: 'Lähetä NoCFO:hon'
     },
     selection: {
@@ -225,6 +237,7 @@ const fi = {
       archive_selected: 'Arkistoi valitut',
       remove_old_archived: 'Poista vanhat arkistoidut hakemukset ({count})',
       copy_clipboard_text: 'Kopioi leikepöydälle',
+      select_unreported: 'Valitse tulorekisteriin ilmoittamattomat ({count})',
       sync_nocfo: 'Hae muutokset NoCFO:sta',
       incomes_register: 'Tulorekisteritiedosto'
     }
@@ -242,6 +255,30 @@ const fi = {
     submit: 'Hyväksy',
     cancel: 'Peruuta',
     close: 'Sulje'
+  },
+  DenyModal: {
+    title: 'Hylkää hakemus',
+    reason: 'Syy',
+    reason_note: 'Hakija näkee tämän seurantasivulla.',
+    reason_error: 'Kirjoita hylkäyksen syy',
+    submit: 'Hylkää',
+    cancel: 'Peruuta',
+    close: 'Sulje'
+  },
+  ClaimStatus: {
+    submitted: 'Vastaanotettu',
+    approved: 'Hyväksytty',
+    paid: 'Maksettu',
+    denied: 'Hylätty',
+    reason: 'Syy',
+    copy_link: 'Kopioi linkki',
+    not_found: 'Hakemusta ei löytynyt. Linkki voi olla virheellinen tai hakemus on jo poistettu.',
+    explanation: {
+      submitted: 'Hakemuksesi on vastaanotettu ja odottaa käsittelyä.',
+      approved: 'Hakemuksesi on hyväksytty ja odottaa maksua.',
+      paid: 'Korvaus on maksettu tilillesi.',
+      denied: 'Hakemuksesi on hylätty. Voit lähettää uuden, korjatun hakemuksen.'
+    }
   },
   PayModal: {
     title: 'Merkitse maksetuiksi',
@@ -285,6 +322,9 @@ const fi = {
     not_configured: 'Tulorekisterivientiä ei ole otettu käyttöön',
     not_paid: 'Vain maksetun hakemuksen voi ilmoittaa: {title}',
     no_mileage: 'Hakemuksessa ei ole ilmoitettavia kilometrikorvauksia: {title}',
+    already_reported:
+      'Hakemuksesta {title} on jo ladattu tulorekisteritiedosto. Jos tarvitset uuden, avaa hakemus ja poista merkintä.',
+    changed: 'Joku muu muutti hakemuksia samaan aikaan. Päivitä sivu ja yritä uudelleen.',
     missing_gov_id: 'Hakemuksesta puuttuu henkilötunnus: {title}'
   },
   DeleteOldArchivedModal: {

@@ -1,10 +1,13 @@
 'use server'
 
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { getTranslations } from 'next-intl/server'
+import { updateTag } from 'next/cache'
 import { z } from 'zod'
 
 import { getSettings } from '@/data/getSettings'
 import { db } from '@/db'
+import { entry } from '@/db/schema'
 import { incomesRegisterPayer, kmAllowanceReport, wageReportsXml } from '@/lib/incomes-register'
 import type { KmAllowanceReport } from '@/lib/incomes-register'
 import { isoDate } from '@/lib/nocfo-vouchers'
@@ -32,6 +35,9 @@ export const incomesRegisterReportAction = actionClient
     const { mileageRate } = await getSettings()
     const byDay = new Map<string, Array<KmAllowanceReport>>()
     for (const e of entries) {
+      if (e.incomesRegisterDate) {
+        throw new ActionError(t('already_reported', { title: e.title }))
+      }
       if (e.status !== 'paid' || !e.paidDate) {
         throw new ActionError(t('not_paid', { title: e.title }))
       }
@@ -45,10 +51,32 @@ export const incomesRegisterReportAction = actionClient
       byDay.set(day, [...(byDay.get(day) ?? []), kmAllowanceReport(e, e.govId, mileageRate)])
     }
     const now = new Date()
+    // Marked only if still unmarked: another admin may be making the same file
+    await db.transaction(async (tx) => {
+      const marked = await tx
+        .update(entry)
+        .set({ incomesRegisterDate: now })
+        .where(and(inArray(entry.id, parsedInput.ids), isNull(entry.incomesRegisterDate)))
+        .returning({ id: entry.id })
+      if (marked.length !== entries.length) {
+        throw new ActionError(t('changed'))
+      }
+    })
+    updateTag('admin-entries')
     return {
       files: [...byDay].map(([day, reports]) => ({
         filename: `tulorekisteri-${day}.xml`,
         xml: wageReportsXml(payer, day, reports, now)
       }))
     }
+  })
+
+/** Lets an entry be put in a file again, such as when the register refused the first one */
+export const clearIncomesRegisterMarkAction = actionClient
+  .inputSchema(z.object({ id: z.uuid() }))
+  .use(isAuthorizedMiddleware)
+  .action(async ({ parsedInput }) => {
+    await db.update(entry).set({ incomesRegisterDate: null }).where(eq(entry.id, parsedInput.id))
+    updateTag('admin-entries')
+    return { success: true }
   })

@@ -311,6 +311,7 @@ const ExpensePDF = ({
   approvalDate,
   paidDate,
   rejectionDate,
+  rejectionNote,
   logoData,
   now
 }: {
@@ -326,6 +327,7 @@ const ExpensePDF = ({
   approvalDate: Date | null
   paidDate: Date | null
   rejectionDate: Date | null
+  rejectionNote: string | null
   logoData?: string
   now: Date
 }) => {
@@ -385,7 +387,9 @@ const ExpensePDF = ({
               <Text>{`Odottaa hyväksyntää (${formatDateInFinnishTimezone(now)})`}</Text>
             )}
             {status === 'denied' && rejectionDate && (
-              <Text>{`Hylätty (${formatDateInFinnishTimezone(rejectionDate)})`}</Text>
+              <Text>
+                {`Hylätty (${formatDateInFinnishTimezone(rejectionDate)})${rejectionNote ? `, peruste: ${rejectionNote}` : ''}`}
+              </Text>
             )}
           </View>
 
@@ -489,7 +493,8 @@ export async function generateCombinedPDF(
   approvalNote: string | null,
   approvalDate: Date | null,
   paidDate: Date | null,
-  rejectionDate: Date | null
+  rejectionDate: Date | null,
+  rejectionNote: string | null
 ) {
   // Process attachments, separating PDFs from images
   const partsWithImages: Array<PartData> = []
@@ -537,6 +542,7 @@ export async function generateCombinedPDF(
       approvalDate={approvalDate}
       paidDate={paidDate}
       rejectionDate={rejectionDate}
+      rejectionNote={rejectionNote}
       logoData={logoData}
       now={new Date()}
     />

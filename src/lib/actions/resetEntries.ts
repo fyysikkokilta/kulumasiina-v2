@@ -39,6 +39,7 @@ export const resetEntriesAction = actionClient
           approvalNote: null,
           paidDate: null,
           rejectionDate: null,
+          rejectionNote: null,
           nocfoVoucherId: null,
           nocfoSyncError: null
         },

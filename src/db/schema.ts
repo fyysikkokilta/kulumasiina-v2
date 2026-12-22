@@ -34,8 +34,10 @@ export const entry = snakeCase.table('entry', {
   approvalNote: text(),
   paidDate: timestamp(),
   rejectionDate: timestamp(),
+  rejectionNote: text(),
   nocfoVoucherId: integer(),
   nocfoSyncError: text(),
+  incomesRegisterDate: timestamp(),
   archived: boolean().default(false),
   id: uuid().defaultRandom().primaryKey()
 })

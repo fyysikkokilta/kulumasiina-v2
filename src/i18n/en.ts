@@ -12,6 +12,7 @@ const en = {
     payee_contact_placeholder: 'Telegram / Email / Phone',
     iban: 'IBAN',
     iban_placeholder: 'FI12 3456 7890 1234 56',
+    remember_payee: 'Save the details above in this browser',
     claim_title: 'Claim Title',
     claim_title_placeholder: '(event) items and mileages',
     personal_id_code: 'Personal ID Code',
@@ -119,6 +120,11 @@ const en = {
   },
   FormResult: {
     success: {
+      status_link_note:
+        'Save this link to follow your claim. Anyone who has it can see the title, sum and status.',
+      status_link: 'Track your claim',
+      status_link_expenses: 'Track your expenses',
+      status_link_mileages: 'Track your mileage',
       title: 'Success!',
       sub_title: 'Your expense claim has been submitted successfully.',
       send_another: 'Submit Another'
@@ -142,6 +148,7 @@ const en = {
     other_language: 'FI'
   },
   AdminEntryTable: {
+    search: 'Search by reference number or sum',
     table: {
       archived: 'Archived',
       id: 'ID',
@@ -163,6 +170,10 @@ const en = {
       plate_number: 'Plate Number',
       select: 'Select...',
       reference: 'Barcode reference',
+      status_link: 'Status page',
+      nocfo_voucher: 'Open voucher in NoCFO',
+      rejection_note: 'Reason for denial',
+      incomes_register: 'Incomes Register file downloaded',
       nocfo_error: 'Not in NoCFO'
     },
     table_pagination: {
@@ -211,6 +222,7 @@ const en = {
       pay: 'Pay',
       reset: 'Reset',
       archive: 'Archive',
+      clear_mark: 'Clear mark',
       send_to_nocfo: 'Send to NoCFO'
     },
     selection: {
@@ -226,6 +238,7 @@ const en = {
       archive_selected: 'Archive Selected',
       remove_old_archived: 'Remove Old Archived Entries ({count})',
       copy_clipboard_text: 'Copy to clipboard',
+      select_unreported: 'Select unreported mileage ({count})',
       sync_nocfo: 'Sync from NoCFO',
       incomes_register: 'Incomes Register file'
     }
@@ -243,6 +256,31 @@ const en = {
     submit: 'Approve',
     cancel: 'Cancel',
     close: 'Close'
+  },
+  DenyModal: {
+    title: 'Deny Entries',
+    reason: 'Reason',
+    reason_note: 'The claimant will see this on the status page.',
+    reason_error: 'Please enter a reason',
+    submit: 'Deny',
+    cancel: 'Cancel',
+    close: 'Close'
+  },
+  ClaimStatus: {
+    submitted: 'Submitted',
+    approved: 'Approved',
+    paid: 'Paid',
+    denied: 'Denied',
+    reason: 'Reason',
+    copy_link: 'Copy link',
+    not_found:
+      'This claim was not found. The link may be wrong, or the claim may have been removed.',
+    explanation: {
+      submitted: 'We have received your claim. It is waiting for approval.',
+      approved: 'Your claim has been approved and is waiting for payment.',
+      paid: 'Your claim has been paid.',
+      denied: 'Your claim was denied. You can correct it and submit a new one.'
+    }
   },
   PayModal: {
     title: 'Mark as Paid',
@@ -285,6 +323,9 @@ const en = {
     not_configured: 'The Incomes Register export is not configured',
     not_paid: 'Only a paid entry can be reported: {title}',
     no_mileage: 'The entry has no mileage to report: {title}',
+    already_reported:
+      'An Incomes Register file has already been downloaded for {title}. To make a new one, open the entry and clear the mark.',
+    changed: 'Someone else changed these entries at the same time. Refresh the page and try again.',
     missing_gov_id: 'The entry has no personal identity code: {title}'
   },
   DeleteOldArchivedModal: {

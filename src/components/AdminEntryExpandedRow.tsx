@@ -5,6 +5,7 @@ import type { HookActionStatus } from 'next-safe-action/hooks'
 
 import { AccountSelect, accountSelectTriggerClass } from '@/components/AccountSelect'
 import { useSettings } from '@/components/SettingsProvider'
+import { StatusLink } from '@/components/StatusLink'
 import { referenceNumber } from '@/utils/bank-barcode'
 import { rateOf } from '@/utils/entry-total-utils'
 import { Button } from '@/components/ui/Button'
@@ -21,10 +22,12 @@ interface AdminEntryExpandedRowProps {
   onPay: (ids?: Array<string>) => void
   onReset: (ids?: Array<string>) => void
   onArchive: (ids?: Array<string>) => void
-  denyStatus?: HookActionStatus
   archiveStatus?: HookActionStatus
   resetStatus?: HookActionStatus
   nocfoEnabled: boolean
+  nocfoDocumentsUrl: string | null
+  onClearIncomesRegisterMark: (id: string) => void
+  clearMarkStatus?: HookActionStatus
   onSendToNocfo: (ids: Array<string>) => void
   sendStatus?: HookActionStatus
   onActionError: (message: string | null) => void
@@ -39,10 +42,12 @@ export function AdminEntryExpandedRow({
   onPay,
   onReset,
   onArchive,
-  denyStatus = 'idle',
   archiveStatus = 'idle',
   resetStatus = 'idle',
   nocfoEnabled,
+  nocfoDocumentsUrl,
+  onClearIncomesRegisterMark,
+  clearMarkStatus = 'idle',
   onSendToNocfo,
   sendStatus = 'idle',
   onActionError,
@@ -253,6 +258,42 @@ export function AdminEntryExpandedRow({
         <span className="text-nowrap">{record.id}</span>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        <StatusLink entryId={record.id} label={t('table.status_link')} />
+        {inNocfo && nocfoDocumentsUrl && (
+          <a
+            href={`${nocfoDocumentsUrl}?id=${record.nocfoVoucherId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-600 underline hover:text-blue-800"
+          >
+            {t('table.nocfo_voucher')}
+          </a>
+        )}
+      </div>
+
+      {record.status === 'denied' && record.rejectionNote && (
+        <div className="mb-4">
+          <strong className="text-nowrap">{`${t('table.rejection_note')}: `}</strong>
+          <span className="wrap-anywhere whitespace-pre-line">{record.rejectionNote}</span>
+        </div>
+      )}
+
+      {record.incomesRegisterDate && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <strong className="text-nowrap">{`${t('table.incomes_register')}: `}</strong>
+          <span>{dayjs(record.incomesRegisterDate).format('DD.MM.YYYY')}</span>
+          <Button
+            variant="secondary"
+            size="small"
+            onClick={() => onClearIncomesRegisterMark(record.id)}
+            actionStatus={clearMarkStatus}
+          >
+            {t('actions.clear_mark')}
+          </Button>
+        </div>
+      )}
+
       {/* Finds the entry of a payment on the bank statement */}
       {(record.status === 'approved' || record.status === 'paid') && (
         <div className="mb-4">
@@ -275,11 +316,7 @@ export function AdminEntryExpandedRow({
               <Button variant="secondary" onClick={() => onApprove([record.id])}>
                 {t('actions.approve')}
               </Button>
-              <Button
-                variant="secondary"
-                onClick={() => onDeny([record.id])}
-                actionStatus={denyStatus}
-              >
+              <Button variant="secondary" onClick={() => onDeny([record.id])}>
                 {t('actions.deny')}
               </Button>
             </>
